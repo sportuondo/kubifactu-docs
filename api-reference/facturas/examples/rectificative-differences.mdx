@@ -1,5 +1,5 @@
 ---
-title: 'Factura en rectificativa por diferencias'
+title: 'Factura rectificativa por diferencias'
 description: 'Generación de una factura rectificativa por diferencias'
 ---
 
@@ -11,7 +11,7 @@ import ClientDefaultHeaders from '/snippets/client-default-headers.mdx';
 
 ## Cuerpo JSON de la petición
 
-Esta factura rectifica y aplica una diferencia de importes a una factura anterior (`2026-000008`) de `100.00€` en la base imponible y de `21.00€` en el IVA aplicado.
+Esta factura rectifica por diferencias la factura anterior (`2026-000008`), aplicando una diferencia de `100.00€` en la base imponible y de `21.00€` en el IVA.
 
 * El campo `invoice_type_key` utiliza el valor `R1` (Factura Rectificativa (Error fundado en derecho y Art. 80 Uno Dos y Seis LIVA)).
 * El campo `rectificative_type_key` tiene el valor `I`.

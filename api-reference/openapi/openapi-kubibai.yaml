@@ -1,7 +1,7 @@
 openapi: 3.0.0
 info:
   title: KubiFACTU API
-  description: API para el procesamiento y gestión de facturas de Veri*Factu para peticiones hechas desde KubiBAI (TicketBAI). Estos endpoints alternativos tratan de ofrecer una estructura similar a la utilizada en KubiBAI.
+  description: API para procesar y gestionar facturas de Veri*Factu en peticiones hechas desde KubiBAI (TicketBAI). Estos endpoints alternativos ofrecen una estructura similar a la utilizada en KubiBAI.
   version: 1.0.0
   contact:
     email: soporte@kubifactu.com
@@ -19,11 +19,11 @@ paths:
       description: |
         Generación y envío síncrono de un nuevo registro de facturación.
 
-        Antes de crear el registro, la API comprueba la cadena de la misma empresa cliente y el mismo SIF. Si existe un registro anterior pendiente de envío o de resolver su resultado, devuelve HTTP `409` con el código `E-INVOICE-SUBMISSION-BLOCKED`. El nuevo registro no se crea, no se envía a AEAT y no queda en cola.
+        Antes de crear el registro, la API comprueba la cadena de la misma empresa cliente y del mismo SIF. Si existe un registro anterior pendiente de envío o con su resultado sin resolver, devuelve HTTP `409` con el código `E-INVOICE-SUBMISSION-BLOCKED`. El nuevo registro no se crea, no se envía a la AEAT y no queda en cola.
 
-        Si el envío falla y deja la cadena esperando, KubiFACTU reintenta el registro por su cuenta. Los reintentos llaman a `callback_url` si la petición lo incluía. El `409` del siguiente registro se mantiene hasta que la recuperación termine.
+        Si el envío falla y deja la cadena bloqueada, KubiFACTU reintenta el envío automáticamente. Los reintentos llaman a `callback_url` si se incluyó en la petición. El `409` del siguiente registro se mantiene hasta que la recuperación termine.
 
-        Si el envío falla por un error de conexión que no es un timeout, una respuesta de la AEAT que KubiFACTU no puede leer, un error al generar el XML o un error inesperado, este endpoint responde HTTP `500`, a diferencia del alta de la API principal. El registro queda creado y entra en la recuperación automática. Consulta la respuesta `500`.
+        A diferencia del alta de la API principal, este endpoint responde HTTP `500` si el envío falla por alguno de estos motivos: un error de conexión distinto de un timeout, una respuesta de la AEAT que KubiFACTU no puede leer, un error al generar el XML o un error inesperado. En estos casos el registro queda creado y entra en la recuperación automática (consulta la respuesta `500`).
 
         ### Validación de la petición
 
@@ -31,7 +31,7 @@ paths:
 
         - Las restricciones del cuerpo (campos obligatorios, longitudes, valores admitidos, formatos y condiciones entre campos) están en el esquema de la petición. Su incumplimiento devuelve `422` con el error en la ruta del campo. Los campos de `invoice_data` llevan el prefijo `invoice_data.`, por ejemplo `invoice_data.tax_breakdown.0.tax_rate`.
         - Los errores que dependen de los datos de la cuenta en KubiFACTU (el SIF, el NIF de la empresa cliente, las facturas ya registradas, la espera que pide la AEAT o la cadena de registros) no se pueden comprobar antes. Están en las respuestas `409`, `422` y `503`.
-        - El resultado de la AEAT solo se conoce al procesar el registro. Se devuelve con HTTP `200` en `vf_post_status` y `vf_record_registration_status`, también cuando la AEAT rechaza el registro.
+        - El resultado de la AEAT solo se conoce al procesar el registro. Se devuelve con HTTP `200` en `vf_post_status` y `vf_record_registration_status`, incluso cuando la AEAT rechaza el registro.
 
         Omite los campos que no apliquen. Un campo enviado con `null` o con un texto vacío equivale a omitirlo; si el campo es obligatorio, la respuesta es `422`. KubiFACTU elimina los espacios al principio y al final de los textos, así que un texto con solo espacios también equivale a omitir el campo.
       operationId: "createInvoiceRecord"
@@ -68,16 +68,16 @@ paths:
       responses:
         '200':
           description: |
-            Registro creado y enviado a la AEAT. El resultado está en `vf_post_status` y `vf_record_registration_status`: un rechazo de la AEAT, un error que la AEAT devuelve en su respuesta o un timeout también devuelven `200`. Tras un timeout, KubiFACTU consulta el registro en la misma petición y la respuesta trae el estado resultante; si la consulta no lo aclara, `vf_record_registration_status` vale `unknown`.
+            Registro creado y enviado a la AEAT. El resultado se indica en `vf_post_status` y `vf_record_registration_status`: un rechazo, un error devuelto en la respuesta de la AEAT o un timeout también devuelven `200`. Tras un timeout, KubiFACTU consulta el registro en la misma petición y devuelve el estado resultante; si la consulta no permite determinarlo, `vf_record_registration_status` vale `unknown`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/CreateInvoiceRecordResponse'
         '409':
           description: |
-            Un registro anterior de la misma empresa cliente y el mismo SIF bloquea la cadena. Consulta el registro identificado por `blocking_invoice_id` y vuelve a solicitar el nuevo registro cuando deje de bloquear la cadena. Un rechazo explícito definitivo de AEAT no bloquea por sí solo nuevos registros.
+            Un registro anterior de la misma empresa cliente y del mismo SIF bloquea la cadena. Consulta el registro identificado por `blocking_invoice_id` y vuelve a solicitar el alta cuando el bloqueo desaparezca. Un rechazo explícito definitivo de la AEAT no bloquea por sí solo nuevos registros.
 
-            Un registro diferido del mismo SIF que todavía espera su envío también bloquea, con `reason = pending_submission`.
+            Un registro diferido del mismo SIF que todavía espera su envío también bloquea la cadena, con `reason = pending_submission`.
           content:
             application/json:
               schema:
@@ -93,7 +93,7 @@ paths:
                     details: null
         '422':
           description: |
-            Errores de validación. Una respuesta puede traer varios errores. Los errores de formato llevan como clave la ruta del campo, según las restricciones del esquema de la petición. Los campos de `invoice_data` llevan el prefijo `invoice_data.`.
+            Errores de validación. Una respuesta puede incluir varios errores. Los errores de formato llevan como clave la ruta del campo, según las restricciones del esquema de la petición. Los campos de `invoice_data` llevan el prefijo `invoice_data.`.
 
             Estas claves dependen de los datos de la cuenta en KubiFACTU:
 
@@ -101,9 +101,9 @@ paths:
             - `is_invalid_sif`: el SIF es de otra empresa cliente.
             - `sender_data.sender_id_card_number`: el NIF del emisor no es el de la empresa cliente de la API-KEY.
             - `client_is_disabled`: la empresa cliente está desactivada.
-            - `is_rate_limited`: la AEAT pidió esperar tras el último envío de la empresa cliente, inmediato o diferido, y el plazo no ha terminado. El mensaje indica hasta cuándo. Espera a esa hora o usa el envío diferido.
-            - `invoice_exists`: ya existe un alta con el mismo número de factura y el mismo ejercicio o la misma fecha de expedición. El mensaje incluye el ID del registro existente.
-            - `previous_rejection_key`, sin el prefijo `invoice_data.`: una subsanación con `correction_key = S` y `previous_rejection_key = X` cuyo alta original está registrada en la AEAT o pendiente de envío. Consulta en la descripción del campo `invoice_data.previous_rejection_key` qué valor corresponde en cada caso. Las dos situaciones solo se distinguen por el mensaje (ver los ejemplos).
+            - `is_rate_limited`: la AEAT pidió esperar tras el último envío de la empresa cliente, inmediato o diferido, y el plazo no ha terminado. El mensaje indica hasta cuándo. Espera hasta esa hora o usa el envío diferido.
+            - `invoice_exists`: ya existe un alta con el mismo número de factura y el mismo ejercicio, o con el mismo número y la misma fecha de expedición. El mensaje incluye el ID del registro existente.
+            - `previous_rejection_key` (sin el prefijo `invoice_data.`): subsanación con `correction_key = S` y `previous_rejection_key = X` cuya alta original ya está registrada en la AEAT o sigue pendiente de envío. Consulta en la descripción del campo `invoice_data.previous_rejection_key` qué valor corresponde en cada caso. Ambas situaciones solo se distinguen por el mensaje (ver los ejemplos).
 
             Estas claves no son campos de la petición, pero se pueden calcular antes de enviarla:
 
@@ -111,7 +111,7 @@ paths:
             - `invoice_data.incorrect_total_amount` e `invoice_data.incorrect_total_quota`: los totales no cuadran con el desglose (ver `total_amount` y `total_quota`).
             - `invoice_data.tax_breakdown` e `invoice_data.lines`: la petición incluye las dos propiedades.
 
-            Si `errors` es `null`, el error es un requisito pendiente de la cuenta y `message` indica cuál:
+            Si `errors` es `null`, el error se debe a un requisito pendiente de la cuenta y `message` indica cuál:
 
             - `Missing SEPA mandate information…`: falta el mandato SEPA del intermediario.
             - `Authorization for intermediation not accepted…`: el intermediario no ha aceptado la autorización de intermediación en el panel web.
@@ -154,18 +154,18 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o, sin una API-KEY válida, de la dirección IP. Se comprueba antes que la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/RateLimitErrorResponse'
         '500':
           description: |
-            Error interno del servidor. Este endpoint también responde HTTP `500` cuando el envío a la AEAT falla con un error de conexión que no es un timeout, una respuesta ilegible, un error al generar el XML o un error inesperado. `message` indica cuál de los cuatro ha ocurrido.
+            Error interno del servidor. Este endpoint también responde HTTP `500` cuando el envío a la AEAT falla por un error de conexión distinto de un timeout, una respuesta ilegible, un error al generar el XML o un error inesperado. El campo `message` indica cuál de estos cuatro fallos se ha producido.
 
             En esos cuatro casos el registro ya está creado y entra en la recuperación automática, pero esta respuesta no incluye su ID ni `recovery`. Para conocer su estado, [obtén el registro](/openapi-kubibai-reference/obtener-registro-de-facturación) con el ID que muestra el panel web.
 
-            No vuelvas a enviar la misma alta: el registro ya existe y la petición se rechaza con `422` (`invoice_exists`) o con `409`.
+            No vuelvas a enviar la misma alta: el registro ya existe y la petición se rechazará con `422` (`invoice_exists`) o con `409`.
           content:
             application/json:
               schema:
@@ -180,9 +180,9 @@ paths:
                       request_id: "9ded9e2c-d59e-4432-a926-652cbcfac365"
         '503':
           description: |
-            Otra operación de la misma empresa cliente con la AEAT está en curso, por ejemplo otra alta o anulación inmediata, un reenvío, una consulta o el envío de sus registros diferidos. No se crea el registro. Vuelve a enviar la petición pasados los segundos que indica `data.error.errors.retry_after`.
+            Está en curso otra operación de la misma empresa cliente con la AEAT (por ejemplo, otra alta o anulación inmediata, un reenvío, una consulta o el envío de sus registros diferidos). No se crea el registro. Vuelve a enviar la petición pasados los segundos que indica `data.error.errors.retry_after`.
 
-            Se comprueba antes de validar la petición: un `503` no indica que la petición sea válida.
+            Esta comprobación se realiza antes de validar la petición: recibir un `503` no garantiza que la petición sea válida.
           content:
             application/json:
               schema:
@@ -204,7 +204,7 @@ paths:
       description: |
         Generación de un nuevo registro de facturación diferido. KubiFACTU lo envía a la AEAT más tarde y comunica el resultado mediante `callback_url` o al consultar el registro.
 
-        El cuerpo y su validación son los del endpoint [Enviar registro de facturación](/openapi-kubibai-reference/enviar-registro-de-facturación), salvo que el envío diferido no devuelve `409`, `503` ni el error `is_rate_limited`: un registro anterior pendiente o la espera que pide la AEAT no impiden crearlo, solo retrasan su envío.
+        El cuerpo y su validación son los mismos que los del endpoint [Enviar registro de facturación](/openapi-kubibai-reference/enviar-registro-de-facturación), salvo que el envío diferido no devuelve `409`, `503` ni el error `is_rate_limited`: un registro anterior pendiente o la espera que pide la AEAT no impiden crearlo, solo retrasan su envío.
 
         ### Validación de la petición
 
@@ -256,7 +256,7 @@ paths:
                 $ref: '#/components/schemas/CreateInvoiceRecordResponse'
         '422':
           description: |
-            Errores de validación. Una respuesta puede traer varios errores. Los errores de formato llevan como clave la ruta del campo, según las restricciones del esquema de la petición. Los campos de `invoice_data` llevan el prefijo `invoice_data.`.
+            Errores de validación. Una respuesta puede incluir varios errores. Los errores de formato llevan como clave la ruta del campo, según las restricciones del esquema de la petición. Los campos de `invoice_data` llevan el prefijo `invoice_data.`.
 
             Estas claves dependen de los datos de la cuenta en KubiFACTU:
 
@@ -264,8 +264,8 @@ paths:
             - `is_invalid_sif`: el SIF es de otra empresa cliente.
             - `sender_data.sender_id_card_number`: el NIF del emisor no es el de la empresa cliente de la API-KEY.
             - `client_is_disabled`: la empresa cliente está desactivada.
-            - `invoice_exists`: ya existe un alta con el mismo número de factura y el mismo ejercicio o la misma fecha de expedición. El mensaje incluye el ID del registro existente.
-            - `previous_rejection_key`, sin el prefijo `invoice_data.`: una subsanación con `correction_key = S` y `previous_rejection_key = X` cuyo alta original está registrada en la AEAT o pendiente de envío. Consulta en la descripción del campo `invoice_data.previous_rejection_key` qué valor corresponde en cada caso. Las dos situaciones solo se distinguen por el mensaje (ver los ejemplos).
+            - `invoice_exists`: ya existe un alta con el mismo número de factura y el mismo ejercicio, o con el mismo número y la misma fecha de expedición. El mensaje incluye el ID del registro existente.
+            - `previous_rejection_key` (sin el prefijo `invoice_data.`): subsanación con `correction_key = S` y `previous_rejection_key = X` cuya alta original ya está registrada en la AEAT o sigue pendiente de envío. Consulta en la descripción del campo `invoice_data.previous_rejection_key` qué valor corresponde en cada caso. Ambas situaciones solo se distinguen por el mensaje (ver los ejemplos).
 
             Estas claves no son campos de la petición, pero se pueden calcular antes de enviarla:
 
@@ -273,7 +273,7 @@ paths:
             - `invoice_data.incorrect_total_amount` e `invoice_data.incorrect_total_quota`: los totales no cuadran con el desglose (ver `total_amount` y `total_quota`).
             - `invoice_data.tax_breakdown` e `invoice_data.lines`: la petición incluye las dos propiedades.
 
-            Si `errors` es `null`, el error es un requisito pendiente de la cuenta y `message` indica cuál:
+            Si `errors` es `null`, el error se debe a un requisito pendiente de la cuenta y `message` indica cuál:
 
             - `Missing SEPA mandate information…`: falta el mandato SEPA del intermediario.
             - `Authorization for intermediation not accepted…`: el intermediario no ha aceptado la autorización de intermediación en el panel web.
@@ -316,7 +316,7 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o, sin una API-KEY válida, de la dirección IP. Se comprueba antes que la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
           content:
             application/json:
               schema:
@@ -331,13 +331,14 @@ paths:
       summary: Obtener registro de facturación
       operationId: "getInvoiceRecord"
       description: |
-        Obtener información sobre un registro de facturación.
-        > Este endpoint **no hace consulta a Veri*Factu**; los datos se devuelven directamente desde nuestra base de datos.
+        Obtiene la información de un registro de facturación.
+
+        > Este endpoint **no consulta a Veri*Factu**; los datos se devuelven directamente desde la base de datos de KubiFACTU.
       parameters:
         - name: invoiceId
           in: path
           description: |
-            ID de la factura. Este ID se obtiene en la respuesta a las altas de registros de facturación. También se puede obtener desde el panel web, accediendo a la factura en el campo **ID DE KUBIFACTU**.
+            ID de la factura. Se obtiene en la respuesta a las altas de registros de facturación o en el panel web, dentro de la ficha de la factura, en el campo **ID DE KUBIFACTU**.
 
             También admite el `client_invoice_id` de un registro creado con la API principal. Los registros creados con estos endpoints no lo tienen.
           required: true
@@ -378,7 +379,7 @@ paths:
                 $ref: '#/components/schemas/ValidationErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o, sin una API-KEY válida, de la dirección IP. Se comprueba antes que la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
           content:
             application/json:
               schema:
@@ -392,9 +393,9 @@ paths:
     get:
       summary: Descargar XML del registro de facturación
       description: |
-        Descarga el XML del registro de facturación indicado por el campo `xml_url` de las respuestas de factura y callbacks.
+        Descarga el XML del registro de facturación cuya URL se indica en el campo `xml_url` de las respuestas de factura y de los callbacks.
 
-        La petición debe hacerse con el header HTTP `X-Qbikode-ClientApiKey`.
+        La petición debe incluir la cabecera HTTP `X-Qbikode-ClientApiKey`.
       operationId: "downloadInvoiceRecordXml"
       parameters:
         - name: invoiceId
@@ -433,11 +434,11 @@ paths:
     get:
       summary: Descargar imagen QR del registro de facturación
       description: |
-        Descarga la imagen PNG del código QR indicada por el campo `qr_image_url` de las respuestas de factura y callbacks.
+        Descarga la imagen PNG del código QR cuya URL se indica en el campo `qr_image_url` de las respuestas de factura y de los callbacks.
 
         El PNG tiene 400 × 400 píxeles, nivel M de corrección de errores y un margen blanco de cuatro módulos. El tamaño físico depende de la maquetación de la factura. Consulta [cómo colocar el QR en la factura](/basic-concepts#colocar-el-qr-en-la-factura).
 
-        La petición debe hacerse con el header HTTP `X-Qbikode-ClientApiKey`.
+        La petición debe incluir la cabecera HTTP `X-Qbikode-ClientApiKey`.
       operationId: "downloadInvoiceRecordQrImage"
       parameters:
         - name: invoiceId
@@ -479,18 +480,18 @@ paths:
       description: |
         Obtiene el estado de un registro de facturación haciendo previamente una consulta a Veri*Factu. Se llama a la URL de callback del registro si se incluyó en el momento de su alta. [Ver formato de la llamada de callback](enviar-registro-de-facturación#body-callback-url).
 
-        La consulta sólo actualiza el registro solicitado cuando el resultado permite confirmar su identidad y huella, o confirma que no está registrado mediante un SinDatos válido. Una consulta fallida o inconcluyente no confirma la aceptación ni permite dar por resuelta una conciliación pendiente. Un rechazo confirmado se conserva como rechazo.
+        La consulta solo actualiza el registro solicitado cuando el resultado permite confirmar su identidad y huella, o cuando confirma que no está registrado mediante una respuesta `SinDatos` válida. Una consulta fallida o no concluyente no confirma la aceptación ni permite dar por resuelta una conciliación pendiente. Un rechazo confirmado se conserva como rechazo.
 
         La AEAT no devuelve el CSV en las consultas, así que una consulta nunca lo informa ni lo recupera. Si confirma un registro cuyo resultado de envío no llegó, el registro queda con su estado actualizado y el campo `csv` vacío. Usa `vf_record_registration_status` para saber si el registro está acreditado. [Leer más en la FAQ](/faq).
 
-        Si el registro es un diferido que todavía no se ha enviado, el endpoint no consulta a la AEAT y devuelve los datos guardados.
+        Si se trata de un registro diferido que todavía no se ha enviado, el endpoint no consulta a la AEAT y devuelve los datos guardados.
 
         La consulta de un registro en recuperación solo llama a la URL de callback si cambia el resultado o el estado de `recovery`. Si la consulta confirma que la AEAT tiene el registro, la recuperación termina (`resolved`). Si la AEAT responde que no lo tiene, el registro queda en `retry` y KubiFACTU lo reenvía en el siguiente intento.
       parameters:
         - name: invoiceId
           in: path
           description: |
-            ID de la factura. Este ID se obtiene en la respuesta a las altas de registros de facturación. También se puede obtener desde el panel web, accediendo a la factura en el campo **ID DE KUBIFACTU**.
+            ID de la factura. Se obtiene en la respuesta a las altas de registros de facturación o en el panel web, dentro de la ficha de la factura, en el campo **ID DE KUBIFACTU**.
 
             También admite el `client_invoice_id` de un registro creado con la API principal. Los registros creados con estos endpoints no lo tienen.
           required: true
@@ -498,7 +499,7 @@ paths:
             type: string
       responses:
         '200':
-          description: "Datos de la factura tras haber sido actualizada con el estado registrado en Veri*Factu."
+          description: "Datos de la factura actualizados con el estado registrado en Veri*Factu."
           content:
             application/json:
               schema:
@@ -522,7 +523,7 @@ paths:
 
             - `client_is_disabled`: la empresa cliente está desactivada.
 
-            Si `errors` es `null`, el error es un requisito pendiente de la cuenta y `message` indica cuál:
+            Si `errors` es `null`, el error se debe a un requisito pendiente de la cuenta y `message` indica cuál:
 
             - `Missing SEPA mandate information…`: falta el mandato SEPA del intermediario.
             - `Authorization for intermediation not accepted…`: el intermediario no ha aceptado la autorización de intermediación en el panel web.
@@ -535,7 +536,7 @@ paths:
                 $ref: '#/components/schemas/ValidationErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o, sin una API-KEY válida, de la dirección IP. Se comprueba antes que la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
           content:
             application/json:
               schema:
@@ -544,9 +545,9 @@ paths:
           description: "Error interno del servidor."
         '503':
           description: |
-            Otra operación de la misma empresa cliente con la AEAT está en curso, por ejemplo un alta o una anulación inmediata, un reenvío, otra consulta o el envío de sus registros diferidos. No se consulta el registro. Vuelve a enviar la petición pasados los segundos que indica `data.error.errors.retry_after`.
+            Está en curso otra operación de la misma empresa cliente con la AEAT (por ejemplo, un alta o una anulación inmediata, un reenvío, otra consulta o el envío de sus registros diferidos). No se consulta el registro. Vuelve a enviar la petición pasados los segundos que indica `data.error.errors.retry_after`.
 
-            Solo ocurre cuando la consulta tiene que llegar a la AEAT: un diferido que todavía no se ha enviado devuelve sus datos guardados sin esperar.
+            Solo ocurre cuando la consulta tiene que llegar a la AEAT: un registro diferido que todavía no se ha enviado devuelve sus datos guardados sin esperar.
           content:
             application/json:
               schema:
@@ -568,9 +569,9 @@ paths:
       description: |
         Anulación de un registro de facturación.
 
-        Si se considera que "toda la factura" en sí misma está mal o no debería haberse emitido, siempre que para solucionarlo no deba emplearse algún procedimiento (de rectificativa u otro) previsto en el Reglamento de Obligaciones de Facturación (ROF), se podrá anular, generando para ello un registro de facturación de anulación.
+        Si toda la factura es errónea o no debería haberse emitido —y el problema no debe resolverse mediante una factura rectificativa u otro procedimiento previsto en el Reglamento de Obligaciones de Facturación (ROF)—, puede anularse generando un registro de facturación de anulación.
 
-        Si el envío de la anulación falla y deja la cadena esperando, la respuesta incluye `recovery` relleno y KubiFACTU reintenta la anulación por su cuenta. A diferencia del alta inmediata de KubiBAI, un fallo en el envío de la anulación no devuelve `500`.
+        Si el envío de la anulación falla y deja la cadena bloqueada, la respuesta incluye el objeto `recovery` informado y KubiFACTU reintenta la anulación automáticamente. A diferencia del alta inmediata de KubiBAI, un fallo en el envío de la anulación no devuelve `500`.
 
         El cuerpo es opcional: solo admite `callback_url`. KubiFACTU no comprueba el estado del alta en la AEAT antes de enviar la anulación: si la AEAT la rechaza, el resultado llega en la respuesta `200`.
       operationId: "cancelInvoiceRecord"
@@ -578,7 +579,7 @@ paths:
         - name: invoiceId
           in: path
           description: |
-            ID de la factura. Este ID se obtiene en la respuesta a las altas de registros de facturación. También se puede obtener desde el panel web, accediendo a la factura en el campo **ID DE KUBIFACTU**.
+            ID de la factura. Se obtiene en la respuesta a las altas de registros de facturación o en el panel web, dentro de la ficha de la factura, en el campo **ID DE KUBIFACTU**.
           required: true
           schema:
             type: string
@@ -598,7 +599,7 @@ paths:
                 $ref: '#/components/schemas/CancelInvoiceRecordResponse'
         '409':
           description: |
-            Un registro anterior de la misma empresa cliente y el mismo SIF bloquea la cadena. Consulta el registro identificado por `blocking_invoice_id` y vuelve a solicitar la anulación cuando deje de bloquear la cadena.
+            Un registro anterior de la misma empresa cliente y del mismo SIF bloquea la cadena. Consulta el registro identificado por `blocking_invoice_id` y vuelve a solicitar la anulación cuando el bloqueo desaparezca.
 
             Si el alta que quieres anular es un registro diferido que todavía espera su envío, la respuesta es `409` con `reason = pending_submission`. Usa la anulación en diferido, que se envía después del alta.
           content:
@@ -607,15 +608,15 @@ paths:
                 $ref: '#/components/schemas/InvoiceSubmissionBlockedErrorResponse'
         '422':
           description: |
-            Errores de validación. Una respuesta puede traer varios errores.
+            Errores de validación. Una respuesta puede incluir varios errores.
 
             - `callback_url`: no es una URL `https` o supera los 255 caracteres.
             - `invoice_id`: no existe ningún registro con ese ID en la empresa cliente de la API-KEY.
             - `invoice_record_exists`: ya existe una anulación de esa factura pendiente de envío o aceptada por la AEAT. El mensaje incluye el ID de la anulación existente.
-            - `is_rate_limited`: la AEAT pidió esperar tras el último envío de la empresa cliente y el plazo no ha terminado. El mensaje indica hasta cuándo. Espera a esa hora o usa la anulación en diferido.
+            - `is_rate_limited`: la AEAT pidió esperar tras el último envío de la empresa cliente y el plazo no ha terminado. El mensaje indica hasta cuándo. Espera hasta esa hora o usa la anulación en diferido.
             - `client_is_disabled`: la empresa cliente está desactivada.
 
-            Si `errors` es `null`, el error es un requisito pendiente de la cuenta y `message` indica cuál:
+            Si `errors` es `null`, el error se debe a un requisito pendiente de la cuenta y `message` indica cuál:
 
             - `Missing SEPA mandate information…`: falta el mandato SEPA del intermediario.
             - `Authorization for intermediation not accepted…`: el intermediario no ha aceptado la autorización de intermediación en el panel web.
@@ -635,7 +636,7 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o, sin una API-KEY válida, de la dirección IP. Se comprueba antes que la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
           content:
             application/json:
               schema:
@@ -644,9 +645,9 @@ paths:
           description: "Error interno del servidor."
         '503':
           description: |
-            Otra operación de la misma empresa cliente con la AEAT está en curso, por ejemplo otra alta o anulación inmediata, un reenvío, una consulta o el envío de sus registros diferidos. No se crea la anulación. Vuelve a enviar la petición pasados los segundos que indica `data.error.errors.retry_after`.
+            Está en curso otra operación de la misma empresa cliente con la AEAT (por ejemplo, otra alta o anulación inmediata, un reenvío, una consulta o el envío de sus registros diferidos). No se crea la anulación. Vuelve a enviar la petición pasados los segundos que indica `data.error.errors.retry_after`.
 
-            Se comprueba antes de validar la petición: un `503` no indica que la petición sea válida.
+            Esta comprobación se realiza antes de validar la petición: recibir un `503` no garantiza que la petición sea válida.
           content:
             application/json:
               schema:
@@ -666,7 +667,7 @@ paths:
         - name: invoiceId
           in: path
           description: |
-            ID de la factura. Este ID se obtiene en la respuesta a las altas de registros de facturación. También se puede obtener desde el panel web, accediendo a la factura en el campo **ID DE KUBIFACTU**.
+            ID de la factura. Se obtiene en la respuesta a las altas de registros de facturación o en el panel web, dentro de la ficha de la factura, en el campo **ID DE KUBIFACTU**.
           required: true
           schema:
             type: string
@@ -685,14 +686,14 @@ paths:
                 $ref: '#/components/schemas/CancelInvoiceRecordResponse'
         '422':
           description: |
-            Errores de validación. Una respuesta puede traer varios errores.
+            Errores de validación. Una respuesta puede incluir varios errores.
 
             - `callback_url`: no es una URL `https` o supera los 255 caracteres.
             - `invoice_id`: no existe ningún registro con ese ID en la empresa cliente de la API-KEY.
             - `invoice_record_exists`: ya existe una anulación de esa factura pendiente de envío o aceptada por la AEAT. El mensaje incluye el ID de la anulación existente.
             - `client_is_disabled`: la empresa cliente está desactivada.
 
-            Si `errors` es `null`, el error es un requisito pendiente de la cuenta y `message` indica cuál:
+            Si `errors` es `null`, el error se debe a un requisito pendiente de la cuenta y `message` indica cuál:
 
             - `Missing SEPA mandate information…`: falta el mandato SEPA del intermediario.
             - `Authorization for intermediation not accepted…`: el intermediario no ha aceptado la autorización de intermediación en el panel web.
@@ -712,7 +713,7 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o, sin una API-KEY válida, de la dirección IP. Se comprueba antes que la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
           content:
             application/json:
               schema:
@@ -734,15 +735,13 @@ components:
           maxLength: 255
           pattern: '^https://'
           description: |
-            URL `https` de hasta 255 caracteres.
-
-            URL a la que KubiFACTU llama con el resultado de la AEAT cuando procesa el registro de facturación: el envío de un [registro de facturación en diferido](/basic-concepts#registros-de-facturación-diferidos), un reenvío o una [consulta](/openapi-kubibai-reference/consultar-registro-de-facturación-con-veri*factu). No se llama por el resultado que ya devuelve la respuesta de un envío inmediato.
+            URL `https` (de hasta 255 caracteres) a la que KubiFACTU llama con el resultado de la AEAT cuando procesa el registro de facturación: el envío de un [registro de facturación en diferido](/basic-concepts#registros-de-facturación-diferidos), un reenvío o una [consulta](/openapi-kubibai-reference/consultar-registro-de-facturación-con-veri*factu). No se llama por el resultado que ya devuelve la respuesta de un envío inmediato.
 
             Un mismo registro puede generar varios callbacks. Correlaciona cada elemento por `id` y procésalo de forma idempotente.
 
             Los reintentos automáticos también llaman a esta URL, incluidos los de un envío inmediato que falló: cada nuevo `retry`, el paso a `attention` y el final de la recuperación (`resolved`). Por eso `callback_url` también sirve en los envíos inmediatos.
 
-            Se hará una petición POST a esta URL y se enviarán un array en formato JSON con los datos de las facturas procesadas cuyos ítems contendrán los siguientes campos:
+            Se hará una petición POST a esta URL con un array en formato JSON que contiene los datos de las facturas procesadas. Cada elemento incluye los siguientes campos:
 
             - `id`: `string`. Identificador de KubiFACTU para el registro de facturación.
             - `client_invoice_id`: `string|null`. Identificador del cliente para el registro de facturación. Vale `null` en los registros creados con estos endpoints, que no lo admiten.
@@ -762,7 +761,7 @@ components:
             - `xml_url`: `string|null`. URL para descargar el XML del registro de facturación enviado a Veri*Factu mediante el endpoint [Descargar XML del registro de facturación](/openapi-kubibai-reference/descargar-xml-del-registro-de-facturación). Será `null` si el XML aún no está disponible.
             - `qr_value`: `string|null`. URL del código QR para validación de la factura en Veri*Factu. Será `null` si el registro fue rechazado o no aplica mostrar QR.
             - `qr_image_url`: `string|null`. URL para descargar la imagen PNG del código QR generado por KubiFACTU mediante el endpoint [Descargar imagen QR del registro de facturación](/openapi-kubibai-reference/descargar-imagen-qr-del-registro-de-facturación). Será `null` si el registro fue rechazado o no aplica mostrar QR.
-            - `recovery`: `object` o `null`. Siempre presente. Vale `null` si la recuperación automática no sigue el registro; en ese caso puedes ignorarlo. Mismo formato que el campo `recovery` de la respuesta de envío de registros de facturación.
+            - `recovery`: `object|null`. Siempre presente. Vale `null` si la recuperación automática no sigue el registro; en ese caso puedes ignorarlo. Tiene el mismo formato que el campo `recovery` de la respuesta de envío de registros de facturación.
           example: "https://www.tuempresa.com/kubifactu/callback"
 
         sif_id:
@@ -776,7 +775,7 @@ components:
 
             Un SIF de empresa solo se puede usar con la empresa a la que pertenece. Con otra empresa, la respuesta es `422` con el error en `is_invalid_sif`.
 
-            Cada pareja de SIF y empresa emisora tiene su propia cadena de registros. Consulta [Sistemas informáticos de facturación (SIF)](/basic-concepts#sistemas-informáticos-de-facturación-sif) para saber cuándo puede compensar usar más de un SIF.
+            Cada pareja de SIF y empresa emisora tiene su propia cadena de registros. Consulta [Sistemas informáticos de facturación (SIF)](/basic-concepts#sistemas-informáticos-de-facturación-sif) para saber cuándo conviene usar más de un SIF.
           example: "9db0bca1-187e-4cf4-b87c-96f2044008d7"
 
         sender_data:
@@ -794,7 +793,7 @@ components:
               type: string
               pattern: '^([0-9]{8}[A-Za-z]|[XYZxyz][0-9]{7}[A-Za-z]|[ABCDEFGHJKLMNPQRSUVWabcdefghjklmnpqrsuvw][0-9]{7}[0-9A-Ja-j])$'
               description: |
-                NIF/CIF de la empresa emisora: un NIF, NIE o CIF español con la letra o el dígito de control correctos. Admite minúsculas y espacios: KubiFACTU lo pasa a mayúsculas y quita los espacios antes de validarlo, y lo guarda y lo envía a la AEAT así.
+                NIF/CIF de la empresa emisora: un NIF, NIE o CIF español con la letra o el dígito de control correctos. Admite minúsculas y espacios: KubiFACTU lo convierte a mayúsculas y elimina los espacios antes de validarlo; ese valor normalizado es el que guarda y envía a la AEAT.
 
                 Debe coincidir con el NIF de la empresa cliente de la API-KEY. Si no coincide, la respuesta es `422` con el error en `sender_data.sender_id_card_number`.
 
@@ -803,7 +802,7 @@ components:
           nullable: true
           maxItems: 1000
           description: |
-            Información de los destinatarios de la factura. Es obligatorio, con al menos un destinatario, si `invoice_data.invoice_type_key` es `F1`, `F3`, `R1`, `R2`, `R3` o `R4`, o si `invoice_data.issued_by_third_party_or_recipient_key` es `D`. Con `F2` o `R5`, omite el campo o envíalo con `null`: un destinatario devuelve `422`. Por eso `F2` y `R5` no admiten `issued_by_third_party_or_recipient_key = D`.
+            Información de los destinatarios de la factura. Es obligatorio (con al menos un destinatario) si `invoice_data.invoice_type_key` es `F1`, `F3`, `R1`, `R2`, `R3` o `R4`, o si `invoice_data.issued_by_third_party_or_recipient_key` es `D`. Con `F2` o `R5`, omite el campo o envíalo con `null`: incluir destinatarios devuelve `422`. Por eso `F2` y `R5` no admiten `issued_by_third_party_or_recipient_key = D`.
 
             Cada destinatario se identifica con `tax_id_number` o con los tres campos `other_id_country_code`, `other_id_type` y `other_id_card_id`, nunca con ambos. Omite los campos que no uses o envíalos con `null`.
           items:
@@ -826,13 +825,13 @@ components:
                   - $ref: "#/components/schemas/CountryCode"
                   - $ref: "#/components/schemas/OmittedValue"
                 description: |
-                  Código del país de residencia del destinatario no nacional. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa. Debe ser `ES` si `other_id_type` es `07`. Con `ES`, la AEAT solo admite `other_id_type` `03` o `07`.
+                  Código del país de residencia del destinatario no nacional. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa `tax_id_number`. Debe ser `ES` si `other_id_type` es `07`. Con `ES`, la AEAT solo admite `other_id_type` `03` o `07`.
               other_id_type:
                 anyOf:
                   - $ref: "#/components/schemas/other_tax_id_type_key"
                   - $ref: "#/components/schemas/OmittedValue"
                 description: |
-                  Tipo de identificación del destinatario no nacional. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa.
+                  Tipo de identificación del destinatario no nacional. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa `tax_id_number`.
 
                   - `02`: NIF-IVA.
                   - `03`: pasaporte.
@@ -845,7 +844,7 @@ components:
                 nullable: true
                 maxLength: 20
                 description: >
-                  Número de identificación en el país de residencia del destinatario de la operación de la factura expedida, de hasta 20 caracteres. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa. Ejemplo: `L74JF44L2` para una empresa de `DE`.
+                  Número de identificación del destinatario en su país de residencia, de hasta 20 caracteres. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa `tax_id_number`. Ejemplo: `L74JF44L2` para una empresa de `DE`.
 
         invoice_data:
           type: object
@@ -874,11 +873,11 @@ components:
               type: string
               minLength: 1
               description: |
-                Nº Factura que identifica a la factura emitida dentro de su serie. Admite texto o número: un número se toma como texto. Ejemplo: `00021`.
+                Número de factura que identifica a la factura emitida dentro de su serie. Admite texto o número: un número se toma como texto. Ejemplo: `00021`.
 
-                El número compuesto (`series_code`, un guion e `invoice_number`) tiene como máximo 60 caracteres y solo puede contener caracteres ASCII del 32 al 126 (caracteres imprimibles): una tabulación, una `Ñ` o una vocal con tilde devuelven `422`. Sus errores se devuelven en `invoice_data.full_invoice_number`. No envíes `full_invoice_number`: KubiFACTU lo compone y sustituye el valor recibido.
+                El número compuesto (`series_code`, un guion e `invoice_number`) tiene como máximo 60 caracteres y solo puede contener caracteres ASCII del 32 al 126 (caracteres imprimibles): una tabulación, una `Ñ` o una vocal con tilde devuelven `422`. Sus errores de validación se devuelven en `invoice_data.full_invoice_number`. No envíes `full_invoice_number`: KubiFACTU lo compone automáticamente y sobrescribe cualquier valor recibido.
 
-                Si la empresa cliente ya tiene un alta con el mismo número compuesto y el mismo ejercicio, o con el mismo número y la misma fecha de expedición, la respuesta es `422` con el error en `invoice_exists`, salvo en una subsanación (`correction_key = S`). Cuentan las altas de cualquier SIF y en cualquier estado, también las rechazadas y las creadas con la API principal.
+                Si la empresa cliente ya tiene un alta con el mismo número compuesto y el mismo ejercicio, o con el mismo número y la misma fecha de expedición, la respuesta es `422` con el error en `invoice_exists`, salvo en una subsanación (`correction_key = S`). Cuentan las altas de cualquier SIF y en cualquier estado, incluidas las rechazadas y las creadas con la API principal.
               example: "00021"
 
             invoice_datetime:
@@ -897,7 +896,7 @@ components:
               format: date
               nullable: true
               description: |
-                Fecha en la que se ha realizado la operación, siempre que sea diferente a la fecha de expedición. Determina el ejercicio y periodo fiscal al que pertenece la operación.
+                Fecha en la que se ha realizado la operación, siempre que sea diferente de la fecha de expedición. Determina el ejercicio y el periodo fiscal al que pertenece la operación.
 
                 Formato `yyyy-mm-dd`. No puede ser anterior a la fecha de hoy menos 20 años.
               example: "2026-02-26"
@@ -915,7 +914,7 @@ components:
               maxLength: 120
               description: |
                 Nombre/razón social del representante del obligado tributario, de hasta 120 caracteres.
-                A rellenar solo en caso de que el registro de facturación remitido haya sido generado por un representante/asesor del obligado tributario.
+                Rellénalo solo si el registro de facturación remitido ha sido generado por un representante o asesor del obligado tributario.
 
                 Va siempre junto a `representative_tax_id_number`: si se informa uno, el otro es obligatorio.
 
@@ -925,7 +924,7 @@ components:
                 - $ref: "#/components/schemas/OmittedValue"
               description: |
                 NIF del representante del obligado tributario: un NIF, NIE o CIF español con la letra o el dígito de control correctos.
-                A rellenar solo en caso de que el registro de facturación remitido haya sido generado por un representante/asesor del obligado tributario.
+                Rellénalo solo si el registro de facturación remitido ha sido generado por un representante o asesor del obligado tributario.
 
                 Va siempre junto a `representative_company_name`: si se informa uno, el otro es obligatorio.
 
@@ -976,11 +975,8 @@ components:
               description: |
                 Identificador que especifica si la factura ha sido expedida materialmente por un tercero o por el destinatario (contraparte).
 
-                - Si es igual a `T` (tercero), el bloque `third_party_data` será de cumplimentación obligatoria.
-                - Si es igual a `D` (destinatario), el bloque `recipients` será de cumplimentación obligatoria. Por eso `D` no se admite con `invoice_type_key` `F2` ni `R5`, que no llevan destinatarios.
-
-                - `T`: Tercero
-                - `D`: Destinatario
+                - `T`: Tercero. Hace obligatorio el bloque `third_party_data`.
+                - `D`: Destinatario. Hace obligatorio el bloque `recipients`; por eso no se admite con `invoice_type_key` `F2` ni `R5`, que no llevan destinatarios.
                 - `null`: equivale a omitir el campo.
               enum:
                 - "T"
@@ -1006,25 +1002,25 @@ components:
                     - $ref: "#/components/schemas/SpanishTaxId"
                     - $ref: "#/components/schemas/OmittedValue"
                   description: |
-                    NIF/CIF del tercero nacional: un NIF, NIE o CIF español con la letra o el dígito de control correctos. Es obligatorio si se omite `other_id_card_id`, y debe ser distinto del NIF del emisor (`sender_data.sender_id_card_number`), también si solo cambian las mayúsculas o los espacios.
+                    NIF/CIF del tercero nacional: un NIF, NIE o CIF español con la letra o el dígito de control correctos. Es obligatorio si se omite `other_id_card_id` y debe ser distinto del NIF del emisor (`sender_data.sender_id_card_number`), incluso si solo cambian las mayúsculas o los espacios.
                 other_id_country_code:
                   anyOf:
                     - $ref: "#/components/schemas/CountryCode"
                     - $ref: "#/components/schemas/OmittedValue"
                   description: |
-                    Código del país de residencia del tercero no nacional. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa. Con `ES`, la AEAT solo admite `other_id_type` `03`.
+                    Código del país de residencia del tercero no nacional. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa `tax_id_number`. Con `ES`, la AEAT solo admite `other_id_type` `03`.
                 other_id_type:
                   anyOf:
                     - $ref: "#/components/schemas/other_tax_id_type_key"
                     - $ref: "#/components/schemas/OmittedValue"
                   description: |
-                    Tipo de identificación del tercero no nacional. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa. Admite los mismos valores que en `recipients`, salvo `07` (no censado), que la AEAT no admite para el tercero.
+                    Tipo de identificación del tercero no nacional. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa `tax_id_number`. Admite los mismos valores que en `recipients`, salvo `07` (no censado), que la AEAT no admite para el tercero.
                 other_id_card_id:
                   type: string
                   nullable: true
                   maxLength: 20
                   description: >
-                    Número de identificación, en el país de residencia del tercero que expide la factura, de hasta 20 caracteres. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa. Ejemplo: `L74JF44L2` para una empresa de `DE`.
+                    Número de identificación del tercero que expide la factura en su país de residencia, de hasta 20 caracteres. Es obligatorio si se omite `tax_id_number` y debe omitirse si se informa `tax_id_number`. Ejemplo: `L74JF44L2` para una empresa de `DE`.
 
             rectificative_type_code:
               $ref: "#/components/schemas/rectificative_type_key"
@@ -1084,14 +1080,14 @@ components:
                     allOf:
                       - $ref: "#/components/schemas/SpanishTaxId"
                     description: |
-                      NIF/CIF de la empresa emisora de la factura que quiere rectificar: un NIF, NIE o CIF español con la letra o el dígito de control correctos.
+                      NIF/CIF de la empresa emisora de la factura que se quiere rectificar: un NIF, NIE o CIF español con la letra o el dígito de control correctos.
                   full_invoice_number:
                     type: string
                     minLength: 1
                     maxLength: 60
                     pattern: '^[\x20-\x7E]+$'
                     description: |
-                      Serie+Nº Factura que identifica a la factura que se quiere rectificar, de hasta 60 caracteres ASCII del 32 al 126 (caracteres imprimibles). Admite texto o número: un número se toma como texto.
+                      Serie y número de factura que identifican a la factura que se quiere rectificar, de hasta 60 caracteres ASCII del 32 al 126 (caracteres imprimibles). Admite texto o número: un número se toma como texto.
                       Ejemplo: `2026-00001`.
                   invoice_date:
                     type: string
@@ -1127,7 +1123,7 @@ components:
                     maxLength: 60
                     pattern: '^[\x20-\x7E]+$'
                     description: |
-                      Serie+Nº Factura que identifica a la factura que se quiere sustituir, de hasta 60 caracteres ASCII del 32 al 126 (caracteres imprimibles). Admite texto o número: un número se toma como texto.
+                      Serie y número de factura que identifican a la factura que se quiere sustituir, de hasta 60 caracteres ASCII del 32 al 126 (caracteres imprimibles). Admite texto o número: un número se toma como texto.
                       Ejemplo: `2026-00001`.
                   invoice_date:
                     type: string
@@ -1142,38 +1138,36 @@ components:
               minItems: 1
               maxItems: 12
               description: |
-                Anteriormente, este campo se denominaba `lines`. Este nombre sigue siendo válido como alias de retrocompatibilidad, pero las nuevas integraciones deben utilizar `tax_breakdown`. No envíes las dos propiedades a la vez: la respuesta es `422` con el error en `invoice_data.tax_breakdown` y en `invoice_data.lines`.
+                Desglose fiscal de la factura con los conceptos facturados **agrupados por condición fiscal completa**. Admite entre 1 y 12 líneas y sus importes se expresan en euros, no en céntimos.
 
-                Desglose de la factura con la lista de los conceptos facturados **agrupados por condición fiscal completa**. Tiene entre 1 y 12 líneas. Sus importes se expresan en euros, no en céntimos.
+                `tax_breakdown` es la propiedad canónica para el desglose fiscal (ruta completa: `invoice_data.tax_breakdown`). Anteriormente se denominaba `lines`, nombre que sigue siendo válido como alias de retrocompatibilidad, pero las nuevas integraciones deben utilizar `tax_breakdown`. No envíes ambas propiedades a la vez: la respuesta es `422` con el error en `invoice_data.tax_breakdown` y en `invoice_data.lines`. Los errores de validación se devuelven usando la clave incluida en la petición (por ejemplo, `invoice_data.tax_breakdown.0.tax_rate`); si no se incluye ninguna clave compatible para el desglose, el error se devuelve en `invoice_data.tax_breakdown`.
 
-                Esta es la propiedad canónica para el desglose fiscal y su ruta completa es `invoice_data.tax_breakdown`. Los errores de validación se devuelven usando la clave incluida en la petición, por ejemplo `invoice_data.tax_breakdown.0.tax_rate`. Si no se incluye ninguna clave compatible para el desglose, el error se devuelve en `invoice_data.tax_breakdown`.
+                La agrupación por condición fiscal completa combina `tax_rate` + `vat_tax_regime_key`, `ipsi_tax_regime_key` o `igic_tax_regime_key` (según `tax_type_key`) + `equalization_tax_rate` (si aplica), y no puede realizarse únicamente por tipo impositivo.
 
-                El desglose debe agruparse por condición fiscal completa: `tax_rate` + `vat_tax_regime_key`, `ipsi_tax_regime_key` o `igic_tax_regime_key` (según `tax_type_key`) + `equalization_tax_rate` (si aplica). Esta agrupación responde a la condición fiscal de la operación, y no puede realizarse únicamente por tipo impositivo.
+                Ejemplos:
 
-                A modo de ejemplo, indicar lo siguiente:
-
-                ### Caso 1: Factura con todas las líneas al 21%
-                Si las líneas al 21% se acogen a regímenes diferentes, deben generarse múltiples agrupaciones en el desglose, cada una con su combinación única de `tax_rate` + `vat_tax_regime_key`, `ipsi_tax_regime_key` o `igic_tax_regime_key` (según `tax_type_key`) + `equalization_tax_rate` (si aplica).
+                ### Caso 1: Factura con todas las líneas al 21 %
+                Si las líneas al 21 % se acogen a regímenes diferentes, deben generarse varias agrupaciones en el desglose, cada una con su combinación única de `tax_rate` + `vat_tax_regime_key`, `ipsi_tax_regime_key` o `igic_tax_regime_key` (según `tax_type_key`) + `equalization_tax_rate` (si aplica).
 
                 Ejemplo válido:
-                - Línea 1: 21%, régimen general
-                - Línea 2: 21%, régimen criterio de caja
+                - Línea 1: 21 %, régimen general
+                - Línea 2: 21 %, régimen criterio de caja
 
-                El desglose debe contener dos entradas distintas, ambas con tipo 21%, pero con claves de régimen diferentes.
+                El desglose debe contener dos entradas distintas, ambas con tipo 21 %, pero con claves de régimen diferentes.
 
-                ### Caso 2: Factura con líneas al 21% y al 10%
+                ### Caso 2: Factura con líneas al 21 % y al 10 %
 
-                Se pueden informar más de una clave de régimen por cada tipo impositivo, siempre que existan líneas que lo justifiquen.
+                Se puede informar más de una clave de régimen por cada tipo impositivo, siempre que existan líneas que lo justifiquen.
 
                 Ejemplo válido:
-                - Línea 1: 21%, régimen general
-                - Línea 2: 21%, régimen especial agencias
-                - Línea 3: 10%, régimen general
+                - Línea 1: 21 %, régimen general
+                - Línea 2: 21 %, régimen especial agencias
+                - Línea 3: 10 %, régimen general
 
                 El desglose incluirá tres agrupaciones:
-                1. 21% + régimen general
-                2. 21% + régimen especial agencias
-                3. 10% + régimen general
+                1. 21 % + régimen general
+                2. 21 % + régimen especial agencias
+                3. 10 % + régimen general
               items:
                 type: object
                 required:
@@ -1279,7 +1273,7 @@ components:
                     minimum: -999999999999.99
                     maximum: 999999999999.99
                     description: |
-                      Magnitud dineraria sobre la que se aplica el tipo impositivo/importe no sujeto, en euros.
+                      Magnitud dineraria sobre la que se aplica el tipo impositivo (o importe no sujeto), en euros.
                       Valor con 12 dígitos en la parte entera y 2 decimales como máximo. Admite negativos. Ejemplo: `200.00`.
                     example: 200.00
                   tax_base_at_cost:
@@ -1289,7 +1283,7 @@ components:
                     minimum: -999999999999.99
                     maximum: 999999999999.99
                     description: |
-                      Magnitud dineraria sobre la que se aplica el tipo impositivo en **régimen especial de grupos nivel avanzado**, en euros.
+                      Magnitud dineraria sobre la que se aplica el tipo impositivo en el **régimen especial de grupos (nivel avanzado)**, en euros.
                       Valor con 12 dígitos en la parte entera y 2 decimales como máximo. Ejemplo: `100.00`.
 
                       Solo se admite con el régimen `06` (`vat_tax_regime_key` o `igic_tax_regime_key`) o con los impuestos `02` (IPSI) y `05` (Otros). En cualquier otro caso devuelve `422`, porque la AEAT rechaza el registro (error 1257). Con el régimen `06`, de IVA o de IGIC, es obligatoria (error 1202).
@@ -1304,12 +1298,12 @@ components:
 
                       Los valores admitidos dependen del impuesto y de `operation_type_key`:
 
-                      - IVA (`tax_type_key` `01`) con `S1`: es obligatorio y solo admite los tipos vigentes en la fecha de la operación (`invoice_data.operation_date` o, si se omite, la fecha de `invoice_data.invoice_datetime`). Siempre `0`, `4`, `10` y `21`; `5` del 1 de julio de 2022 al 30 de septiembre de 2024; `2` y `7.5` del 1 de octubre al 31 de diciembre de 2024.
+                      - IVA (`tax_type_key` `01`) con `S1`: es obligatorio y solo admite los tipos vigentes en la fecha de la operación (`invoice_data.operation_date` o, si se omite, la fecha de `invoice_data.invoice_datetime`). Se admiten siempre `0`, `4`, `10` y `21`; además, `5` del 1 de julio de 2022 al 30 de septiembre de 2024, y `2` y `7.5` del 1 de octubre al 31 de diciembre de 2024.
                       - IVA con `S1` y `vat_tax_regime_key` `11`: solo `21`.
-                      - IGIC (`03`), IPSI (`02`) y Otros (`05`) con `S1`: cualquier valor de `0` a `100`, porque la AEAT no valida estos tipos. Es obligatorio con IGIC, y con IPSI salvo que la línea lleve `tax_base_at_cost`. Con Otros es opcional.
+                      - IGIC (`03`), IPSI (`02`) y Otros (`05`) con `S1`: admite cualquier valor de `0` a `100`, porque la AEAT no valida estos tipos. Es obligatorio para IGIC y también para IPSI salvo que la línea incluya `tax_base_at_cost`; para Otros es opcional.
                       - `S2`, con cualquier impuesto: es obligatorio y debe ser `0`.
 
-                      Con `N1`, `N2` o `exemption_cause_key`, omite el campo o envíalo con `null`: cualquier otro valor, también `0`, devuelve `422`.
+                      Con `N1`, `N2` o `exemption_cause_key`, omite el campo o envíalo con `null`: cualquier otro valor, incluido `0`, devuelve `422`.
                     example: 21
                   tax_quota:
                     type: number
@@ -1321,7 +1315,7 @@ components:
                       Cuota resultante de aplicar a la base imponible el tipo impositivo, en euros.
                       Valor con 12 dígitos en la parte entera y 2 decimales como máximo. Ejemplo: `42.00`.
 
-                      Con `S1` es obligatoria con IVA e IGIC, y con IPSI salvo que la línea lleve `tax_base_at_cost`. Con Otros (`05`) es opcional. Con `S2` es obligatoria y debe ser `0`, con cualquier impuesto. Con `N1`, `N2` o `exemption_cause_key`, omite el campo o envíalo con `null`.
+                      Con `S1` es obligatoria para IVA e IGIC, y también para IPSI salvo que la línea incluya `tax_base_at_cost`; para Otros (`05`) es opcional. Con `S2` es obligatoria para cualquier impuesto y debe ser `0`. Con `N1`, `N2` o `exemption_cause_key`, omite el campo o envíalo con `null`.
                     example: 42.00
                   equalization_tax_rate:
                     type: number
@@ -1329,7 +1323,7 @@ components:
                     nullable: true
                     enum: [0, 0.26, 0.5, 0.62, 1, 1.4, 1.75, 5.2, null]
                     description: |
-                      Tipo de recargo de equivalencia asociado en función del impuesto y tipo impositivo. Se compara por su valor: `5.2` y `"5.20"` son el mismo tipo. Ejemplo: `5.2`.
+                      Tipo de recargo de equivalencia asociado en función del impuesto y del tipo impositivo. Se compara por su valor: `5.2` y `"5.20"` son el mismo tipo. Ejemplo: `5.2`.
 
                       Se admiten los valores de la lista. Con IVA (`tax_type_key` `01`) y `S1`, además, el recargo debe corresponder a `tax_rate` en la fecha de la operación (`invoice_data.operation_date` o, si se omite, la fecha de `invoice_data.invoice_datetime`):
 
@@ -1361,32 +1355,29 @@ components:
               minimum: -99999999999999
               maximum: 99999999999999
               description: |
-                Importe total de la cuota (sumatorio de la cuota repercutida y cuota de recargo de equivalencia) de la factura.
-                Valor entero en céntimos. Ejemplo: para 254,36 € el valor debe ser `25436`.
-                Mientras el desglose tenga errores de validación, esta comparación no se hace y su error no aparece.
-                Se compara con la suma de las cuotas y recargos de `invoice_data.tax_breakdown`, cuyos importes se expresan en euros. La comparación convierte las cantidades a la misma unidad y también se realiza cuando la suma es cero.
-                Una diferencia absoluta superior a 1.000 céntimos (10,00 €) devuelve HTTP 422 con `invoice_data.incorrect_total_quota`. Exactamente 1.000 céntimos está dentro de la tolerancia. El mensaje del error muestra la cuota calculada en euros.
-                Se aplica a los envíos inmediatos y diferidos, tanto con `tax_breakdown` como con su alias `lines`.
-                Excepciones por régimen: si existe al menos una línea válida de IVA (`tax_type_key: "01"`) con `vat_tax_regime_key` igual a `03`, `05`, `06`, `08` o `09`, de IGIC (`"03"`) con uno de esos valores en `igic_tax_regime_key`, o de IPSI (`"02"`) con `ipsi_tax_regime_key: "08"`, se omiten las comparaciones globales de `total_amount` y `total_quota` para toda esa factura.
-                En facturas mixtas basta una línea con uno de esos regímenes, independientemente de su posición. Es un criterio conservador de KubiFACTU para evitar falsos rechazos: no se comprueba la coherencia de ambas sumas globales ni se compara solo el subtotal de las líneas ordinarias. La documentación consultada de la AEAT no concreta este criterio para mezclas.
-                La excepción no elimina la obligatoriedad ni la validación del formato de los totales, del desglose o de los regímenes. El impuesto `05` (Otros) no es el régimen `05` y no activa la excepción.
+                Importe total de la cuota (sumatorio de la cuota repercutida y de la cuota de recargo de equivalencia) de la factura. Valor entero en céntimos. Ejemplo: para 254,36 € el valor debe ser `25436`.
+
+                Se compara con la suma de las cuotas y recargos de `invoice_data.tax_breakdown`, cuyos importes se expresan en euros. La comparación convierte las cantidades a la misma unidad y también se realiza cuando la suma es cero. Una diferencia absoluta superior a 1.000 céntimos (10,00 €) devuelve HTTP `422` con `invoice_data.incorrect_total_quota` (una diferencia de exactamente 1.000 céntimos está dentro de la tolerancia; el mensaje del error muestra la cuota calculada en euros). Esta comprobación se aplica a los envíos inmediatos y diferidos, tanto con `tax_breakdown` como con su alias `lines`. Mientras el desglose tenga errores de validación, esta comparación no se ejecuta y su error no aparece.
+
+                **Excepciones por régimen:** si existe al menos una línea válida de IVA (`tax_type_key: "01"`) con `vat_tax_regime_key` igual a `03`, `05`, `06`, `08` o `09`, de IGIC (`"03"`) con uno de esos valores en `igic_tax_regime_key`, o de IPSI (`"02"`) con `ipsi_tax_regime_key: "08"`, se omiten las comparaciones globales de `total_amount` y `total_quota` para toda esa factura.
+
+                En facturas mixtas basta una línea con uno de esos regímenes, independientemente de su posición. Es un criterio conservador de KubiFACTU para evitar falsos rechazos: no se comprueba la coherencia de ambas sumas globales ni se compara solo el subtotal de las líneas ordinarias, ya que la documentación consultada de la AEAT no concreta este criterio para mezclas. La excepción no elimina la obligatoriedad ni la validación del formato de los totales, del desglose o de los regímenes. El impuesto `05` (Otros) no es el régimen `05` y no activa la excepción.
 
             total_amount:
               type: integer
               minimum: -99999999999999
               maximum: 99999999999999
               description: |
-                Importe total de la factura. Con carácter general se compara con Ʃ(`tax_base` + `tax_quota` + `equalization_tax_quota`) de todas las entradas de `invoice_data.tax_breakdown`, salvo las excepciones por régimen indicadas a continuación.
-                Valor entero en céntimos. Ejemplo: para 254,36 € el valor debe ser `25436`.
-                Mientras el desglose tenga errores de validación, esta comparación no se hace y su error no aparece.
-                Si su valor absoluto es igual o superior a `10000000000` (100.000.000,00 €), `macrodata_key` es obligatorio y debe ser `S`.
-                Se compara con la suma de las bases, cuotas y recargos de `invoice_data.tax_breakdown`, cuyos importes se expresan en euros. La comparación convierte las cantidades a la misma unidad y también se realiza cuando la suma es cero.
-                Una diferencia absoluta superior a 1.000 céntimos (10,00 €) devuelve HTTP 422 con `invoice_data.incorrect_total_amount`. Exactamente 1.000 céntimos está dentro de la tolerancia. El mensaje del error muestra el importe calculado en euros.
-                Se aplica a los envíos inmediatos y diferidos, tanto con `tax_breakdown` como con su alias `lines`.
-                Excepciones por régimen: si existe al menos una línea válida de IVA (`tax_type_key: "01"`) con `vat_tax_regime_key` igual a `03`, `05`, `06`, `08` o `09`, de IGIC (`"03"`) con uno de esos valores en `igic_tax_regime_key`, o de IPSI (`"02"`) con `ipsi_tax_regime_key: "08"`, se omiten las comparaciones globales de `total_amount` y `total_quota` para toda esa factura.
-                En facturas mixtas basta una línea con uno de esos regímenes, independientemente de su posición. Es un criterio conservador de KubiFACTU para evitar falsos rechazos: no se comprueba la coherencia de ambas sumas globales ni se compara solo el subtotal de las líneas ordinarias. La documentación consultada de la AEAT no concreta este criterio para mezclas.
-                La excepción no elimina la obligatoriedad ni la validación del formato de los totales, del desglose o de los regímenes. El impuesto `05` (Otros) no es el régimen `05` y no activa la excepción.
-                Ejemplo ilustrativo de bienes usados (IVA, régimen `03`): compra de 1.000 €, venta de 1.242 €, base de 200 € y cuota de 42 €. El precio total se declara como `total_amount: 124200` y la cuota como `total_quota: 4200` (céntimos), mientras que el desglose conserva `tax_base: 200.00` y `tax_quota: 42.00` (euros). La diferencia entre precio total y suma del desglose no genera este 422.
+                Importe total de la factura. Valor entero en céntimos. Ejemplo: para 254,36 € el valor debe ser `25436`. Si su valor absoluto es igual o superior a `10000000000` (100.000.000,00 €), `macrodata_key` es obligatorio y debe ser `S`.
+
+                Con carácter general, se compara con la suma de `tax_base + tax_quota + equalization_tax_quota` de todas las entradas de `invoice_data.tax_breakdown` (expresadas en euros), salvo las excepciones por régimen indicadas abajo. La comparación convierte las cantidades a la misma unidad y también se realiza cuando la suma es cero. Una diferencia absoluta superior a 1.000 céntimos (10,00 €) devuelve HTTP `422` con `invoice_data.incorrect_total_amount` (una diferencia de exactamente 1.000 céntimos está dentro de la tolerancia; el mensaje del error muestra el importe calculado en euros). Esta comprobación se aplica a los envíos inmediatos y diferidos, tanto con `tax_breakdown` como con su alias `lines`. Mientras el desglose tenga errores de validación, esta comparación no se ejecuta y su error no aparece.
+
+                **Excepciones por régimen:** si existe al menos una línea válida de IVA (`tax_type_key: "01"`) con `vat_tax_regime_key` igual a `03`, `05`, `06`, `08` o `09`, de IGIC (`"03"`) con uno de esos valores en `igic_tax_regime_key`, o de IPSI (`"02"`) con `ipsi_tax_regime_key: "08"`, se omiten las comparaciones globales de `total_amount` y `total_quota` para toda esa factura.
+
+                En facturas mixtas basta una línea con uno de esos regímenes, independientemente de su posición. Es un criterio conservador de KubiFACTU para evitar falsos rechazos: no se comprueba la coherencia de ambas sumas globales ni se compara solo el subtotal de las líneas ordinarias, ya que la documentación consultada de la AEAT no concreta este criterio para mezclas. La excepción no elimina la obligatoriedad ni la validación del formato de los totales, del desglose o de los regímenes. El impuesto `05` (Otros) no es el régimen `05` y no activa la excepción.
+
+                Ejemplo ilustrativo de bienes usados (IVA, régimen `03`): compra de 1.000 €, venta de 1.242 €, base de 200 € y cuota de 42 €. El precio total se declara como `total_amount: 124200` y la cuota como `total_quota: 4200` (céntimos), mientras que el desglose conserva `tax_base: 200.00` y `tax_quota: 42.00` (euros). La diferencia entre precio total y suma del desglose no genera este `422`.
+
                 Referencia: [Validaciones y errores de la AEAT, versión 1.2.2 de 08/04/2026, apartados 3.1.3.15.6, 3.1.3.16 y 3.1.3.17](https://www.agenciatributaria.es/static_files/AEAT_Desarrolladores/EEDD/IVA/VERI-FACTU/Validaciones_Errores_Veri-Factu.pdf#page=15).
 
           required:
@@ -1484,7 +1475,7 @@ components:
               type: string
               format: date-time
               example: "1977-04-22T06:00:00Z"
-              description: Fecha y hora en la que la empresa cliente pueda enviar una nueva petición en formato ISO-8601 (ej.- 1977-04-22T06:00:00Z) con zona horaria UTC.
+              description: Fecha y hora a partir de la cual la empresa cliente podrá enviar una nueva petición, en formato ISO-8601 (por ejemplo, `1977-04-22T06:00:00Z`) con zona horaria UTC.
             qr_value:
               type: string
               nullable: true
@@ -1494,12 +1485,12 @@ components:
               type: string
               nullable: true
               format: uri
-              description: URL para descargar la imagen PNG del QR generado por KubiFACTU mediante el endpoint [Descargar imagen QR del registro de facturación](/openapi-kubibai-reference/descargar-imagen-qr-del-registro-de-facturación). La petición debe incluir el header `X-Qbikode-ClientApiKey`. Este campo será `null` cuando Veri*Factu rechace el registro de facturación o no aplique mostrar QR.
+              description: URL para descargar la imagen PNG del QR generado por KubiFACTU mediante el endpoint [Descargar imagen QR del registro de facturación](/openapi-kubibai-reference/descargar-imagen-qr-del-registro-de-facturación). La petición debe incluir la cabecera `X-Qbikode-ClientApiKey`. Este campo será `null` cuando Veri*Factu rechace el registro de facturación o no aplique mostrar QR.
             xml_url:
               type: string
               nullable: true
               format: uri
-              description: URL para descargar el XML del registro de facturación enviado a Veri*Factu mediante el endpoint [Descargar XML del registro de facturación](/openapi-kubibai-reference/descargar-xml-del-registro-de-facturación). La petición debe incluir el header `X-Qbikode-ClientApiKey`. Este campo será `null` cuando el XML aún no esté disponible, por ejemplo en registros de facturación en diferido pendientes de procesar.
+              description: URL para descargar el XML del registro de facturación enviado a Veri*Factu mediante el endpoint [Descargar XML del registro de facturación](/openapi-kubibai-reference/descargar-xml-del-registro-de-facturación). La petición debe incluir la cabecera `X-Qbikode-ClientApiKey`. Este campo será `null` cuando el XML aún no esté disponible, por ejemplo en registros de facturación en diferido pendientes de procesar.
             vf_response_body:
               type: string
               nullable: true
@@ -1518,9 +1509,7 @@ components:
           maxLength: 255
           pattern: '^https://'
           description: |
-            URL `https` de hasta 255 caracteres.
-
-            URL a la que KubiFACTU llama con el resultado de la AEAT cuando procesa el registro de anulación: su envío en diferido, un reenvío o una [consulta](/openapi-kubibai-reference/consultar-registro-de-facturación-con-veri*factu).
+            URL `https` (de hasta 255 caracteres) a la que KubiFACTU llama con el resultado de la AEAT cuando procesa el registro de anulación: su envío en diferido, un reenvío o una [consulta](/openapi-kubibai-reference/consultar-registro-de-facturación-con-veri*factu).
 
             Un mismo registro puede generar varios callbacks. Correlaciona cada elemento por `id` y procésalo de forma idempotente.
 
@@ -1546,7 +1535,7 @@ components:
             - `xml_url`: `string|null`. URL para descargar el XML del registro de facturación enviado a Veri*Factu mediante el endpoint [Descargar XML del registro de facturación](/openapi-kubibai-reference/descargar-xml-del-registro-de-facturación). Será `null` si el XML aún no está disponible.
             - `qr_value`: `string|null`. URL del código QR para validación de la factura en Veri*Factu. Será `null` si el registro fue rechazado o no aplica mostrar QR.
             - `qr_image_url`: `string|null`. URL para descargar la imagen PNG del código QR generado por KubiFACTU mediante el endpoint [Descargar imagen QR del registro de facturación](/openapi-kubibai-reference/descargar-imagen-qr-del-registro-de-facturación). Será `null` si el registro fue rechazado o no aplica mostrar QR.
-            - `recovery`: `object` o `null`. Siempre presente. Vale `null` si la recuperación automática no sigue el registro; en ese caso puedes ignorarlo. Mismo formato que el campo `recovery` de la respuesta de anulación de registros de facturación.
+            - `recovery`: `object|null`. Siempre presente. Vale `null` si la recuperación automática no sigue el registro; en ese caso puedes ignorarlo. Tiene el mismo formato que el campo `recovery` de la respuesta de anulación de registros de facturación.
           example: "https://www.tuempresa.com/kubifactu/callback"
 
     CancelInvoiceRecordResponse:
@@ -1592,7 +1581,7 @@ components:
               type: string
               format: date-time
               example: "1977-04-22T06:00:00Z"
-              description: Fecha y hora en la que la empresa cliente pueda enviar una nueva petición en formato ISO-8601 (ej.- 1977-04-22T06:00:00Z) con zona horaria UTC.
+              description: Fecha y hora a partir de la cual la empresa cliente podrá enviar una nueva petición, en formato ISO-8601 (por ejemplo, `1977-04-22T06:00:00Z`) con zona horaria UTC.
             recovery:
               $ref: '#/components/schemas/InvoiceRecovery'
 
@@ -1600,7 +1589,7 @@ components:
       type: object
       nullable: true
       description: |
-        Estado de la [recuperación automática de envíos](/faq#¿qué-es-la-recuperación-automática-de-envíos) del registro. Siempre está presente. Vale `null` cuando la recuperación automática no sigue el registro, y en ese caso puedes ignorarlo. Va relleno en los registros diferidos desde su creación y en los envíos inmediatos cuyo resultado dejó la cadena esperando. Un envío inmediato aceptado, o rechazado de forma definitiva por la AEAT, lleva `recovery: null`.
+        Estado de la [recuperación automática de envíos](/faq#¿qué-es-la-recuperación-automática-de-envíos) del registro. Siempre está presente. Vale `null` cuando la recuperación automática no sigue el registro, y en ese caso puedes ignorarlo. Se devuelve informado en los registros diferidos desde su creación y en los envíos inmediatos cuyo resultado dejó la cadena bloqueada. Un envío inmediato aceptado, o rechazado de forma definitiva por la AEAT, lleva `recovery: null`.
 
         En el alta inmediata de KubiBAI (`POST /api/invoicing/invoices`), si el envío falla con un error de conexión que no es un timeout, una respuesta ilegible, un error al generar el XML o un error inesperado, responde HTTP `500` sin `recovery`, aunque el registro entra igualmente en la recuperación. Para conocer su estado, [obtén el registro](/openapi-kubibai-reference/obtener-registro-de-facturación).
 
@@ -1622,7 +1611,7 @@ components:
             - `resolved`: la recuperación ha terminado. **No significa que la AEAT haya aceptado el registro.** El resultado está en `vf_record_registration_status`. Por ejemplo, un alta que la AEAT rechaza como duplicada (código 3000) porque ya tiene registrada otra alta anterior de la misma factura termina en `resolved` con `vf_record_registration_status = failed`. Si el registro no guardaba la descripción del error de la AEAT, como ocurre en los diferidos y los reenvíos, `vf_error_descriptions` muestra «3000 - La AEAT ya tiene registrada otra alta de esta factura.».
             - `attention`: KubiFACTU ha detenido los reintentos y el registro necesita intervención. Corrige la causa y solicita el [reenvío](/openapi-reference/reenviar-registro-de-facturación).
 
-            Mientras el estado no es `resolved`, el registro bloquea la cadena: el siguiente envío inmediato de la misma empresa cliente y SIF recibe HTTP `409`.
+            Mientras el estado no sea `resolved`, el registro bloquea la cadena: el siguiente envío inmediato de la misma empresa cliente y SIF recibe HTTP `409`.
           enum:
             - pending
             - processing
@@ -1762,13 +1751,13 @@ components:
           "VU", "WF", "WS", "XK", "YE", "YT", "ZA", "ZM", "ZW",
         ]
       description: |
-        Código de país de dos letras: los códigos ISO 3166-1 alfa-2 de la lista, que incluye además `AN` y `XK`. Admite minúsculas y espacios: KubiFACTU pasa el valor a mayúsculas y quita los espacios antes de validarlo, y lo guarda y lo envía a la AEAT así. Por ejemplo, `fr` se guarda como `FR`.
+        Código de país de dos letras: los códigos ISO 3166-1 alfa-2 de la lista, que incluye además `AN` y `XK`. Admite minúsculas y espacios: KubiFACTU convierte el valor a mayúsculas y elimina los espacios antes de validarlo; ese valor normalizado es el que guarda y envía a la AEAT. Por ejemplo, `fr` se guarda como `FR`.
 
     SpanishTaxId:
       type: string
       pattern: '^([0-9]{8}[A-Za-z]|[XYZxyz][0-9]{7}[A-Za-z]|[ABCDEFGHJKLMNPQRSUVWabcdefghjklmnpqrsuvw][0-9]{7}[0-9A-Ja-j])$'
       description: |
-        Admite minúsculas y espacios: KubiFACTU pasa el valor a mayúsculas y quita los espacios antes de validarlo, y lo guarda y lo envía a la AEAT así. El patrón describe el valor sin espacios.
+        Admite minúsculas y espacios: KubiFACTU convierte el valor a mayúsculas y elimina los espacios antes de validarlo; ese valor normalizado es el que guarda y envía a la AEAT. El patrón describe el valor sin espacios.
 
         NIF, NIE o CIF español de 9 caracteres, con la letra o el dígito de control correctos: 8 dígitos y una letra (NIF); `X`, `Y` o `Z`, 7 dígitos y una letra (NIE); o una letra de tipo de entidad, 7 dígitos y un dígito o letra de control (CIF). No admite identificadores extranjeros: un destinatario extranjero se identifica con `other_id_country_code`, `other_id_type` y `other_id_card_id`.
       example: B12345678
@@ -1888,7 +1877,7 @@ components:
       type: string
       nullable: true
       description: |
-        Identificador que especifica si tiene minoración de la base imponible por la concesión de cupones, bonificaciones o descuentos cuando solo se expide el original de la factura.
+        Identificador que especifica si la factura tiene minoración de la base imponible por la concesión de cupones, bonificaciones o descuentos cuando solo se expide el original de la factura.
         Si no se informa este campo, se entenderá que tiene valor `"N"`.
 
         `S` solo se admite si `invoice_type_key` es `R1` o `R5`. Con el resto de tipos, el campo solo admite `N`, que equivale a omitirlo; `S` devuelve `422` (apartado 14 de las validaciones de la AEAT).
@@ -1993,7 +1982,7 @@ components:
         - `15`: Factura con IGIC pendiente de devengo en operaciones de tracto sucesivo.
         - `17`: Régimen especial de comerciante minorista.
         - `18`: Régimen especial del pequeño empresario o profesional.
-        - `19`: Operaciones interiores exentas por aplicación artículo 25 Ley 19/1994.
+        - `19`: Operaciones interiores exentas por aplicación del artículo 25 de la Ley 19/1994.
       enum:
         - "01"
         - "02"
@@ -2363,11 +2352,11 @@ components:
       name: X-Qbikode-ClientApiKey
       in: header
       description: |
-        API-KEY de la empresa que hace la petición. Este dato se puede consultar en el panel web, accediendo a la sección _Empresas_ y a la ficha de la empresa.
+        API-KEY de la empresa que realiza la petición. Puedes consultarla en el panel web, dentro de la ficha de la empresa en la sección _Empresas_.
 
     owner_api_key:
       type: apiKey
       name: X-Qbikode-UserApiKey
       in: header
       description: |
-        API-KEY del intermediario que hace la petición. Este dato se puede consultar en el panel web, en la página de _Perfil de usuario_.
+        API-KEY del intermediario que realiza la petición. Puedes consultarla en el panel web, en la página _Perfil de usuario_.

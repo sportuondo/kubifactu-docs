@@ -3,11 +3,11 @@ title: Preguntas frecuentes
 description: 'Preguntas frecuentes sobre el funcionamiento de Veri*Factu a través de KubiFACTU'
 ---
 
-## ¿Qué datos deben incluirse en la factura se entrega al cliente?
+## ¿Qué datos deben incluirse en la factura que se entrega al cliente?
 
-La factura debe ser entregada al receptor (ya sea en versión impresa o digital) con un QR de cotejo que le permita verificar que la factura ha sido correctamente remitida a la AEAT.
+La factura entregada al receptor (impresa o digital) debe incluir un QR de cotejo que le permita verificar que se ha remitido correctamente a la AEAT.
 
-Junto al QR deberá aparecer la frase **«Factura verificable en la sede electrónica de la AEAT»** o **«VERI*FACTU»**, que deberá tener un tipo de letra y tamaño bien visibles, similares a los del resto de datos de la factura. El código QR deberá tener un tamaño entre **30x30 y 40x40 milímetros**.
+Junto al QR debe aparecer la frase **«Factura verificable en la sede electrónica de la AEAT»** o **«VERI*FACTU»**, con una tipografía y un tamaño bien visibles, similares a los del resto de los datos de la factura. El código QR debe medir entre **30 × 30 y 40 × 40 milímetros**.
 
 Consulta [cómo colocar el QR en la factura](/basic-concepts#colocar-el-qr-en-la-factura) para fijar las dimensiones de impresión, conservar el margen blanco y verificar el documento final.
 
@@ -19,38 +19,38 @@ Cada pareja de empresa y SIF tiene su propia cadena, así que un registro atasca
 
 Un SIF adicional puede compensar cuando una misma empresa factura desde varios puntos, por ejemplo dos locales, y quieres que una incidencia en uno no retrase las facturas del otro. Ver [Sistemas informáticos de facturación (SIF)](/basic-concepts#sistemas-informáticos-de-facturación-sif) y [Encadenamiento (trazabilidad) y SIFs](/basic-concepts#encadenamiento-trazabilidad-y-sifs).
 
-## ¿Qué debo hacer si cuando Veri*Factu "rechaza" una de mis facturas?
+## ¿Qué debo hacer cuando Veri*Factu "rechaza" una de mis facturas?
 
 En estos casos hay que emitir una [subsanación CON registro previo rechazado](/api-reference/facturas/examples/correction-no-previous).
 
-Para subsanar un registro que ha sido **_rechazado_** anteriormente por Veri*Factu debemos enviar el campo `correction_key` con el valor `S` y el campo `previous_rejection_key` con el valor `X`. También deberán modificarse los campos que deban ser corregidos.
+Para subsanar un registro **_rechazado_** previamente por Veri*Factu, envía `correction_key` con el valor `S` y `previous_rejection_key` con el valor `X`, y modifica los campos que deban corregirse.
 
-<Warning>Solo debe utilizarse la subsanación cuando la AEAT haya **_rechazado_** o **_aceptado con errores_** el registro de forma explícita. Ver [valores posible para `vf_record_registration_status`](/openapi-reference/enviar-registro-de-facturación#response-data-vf-record-registration-status-one-of-0).</Warning>
+<Warning>Solo debe utilizarse la subsanación cuando la AEAT haya **_rechazado_** o **_aceptado con errores_** el registro de forma explícita. Ver [valores posibles para `vf_record_registration_status`](/openapi-reference/enviar-registro-de-facturación#response-data-vf-record-registration-status-one-of-0).</Warning>
 
-<Warning>No envíes `previous_rejection_key = X` si la AEAT ya tiene registrada la factura o si su alta sigue pendiente de envío: la API lo rechaza con HTTP `422`. Ver [¿Cuándo no debo subsanar con rechazo previo X?](#¿cuándo-no-debo-subsanar-con-rechazo-previo-x)</Warning>
+<Warning>No envíes `previous_rejection_key = X` si la AEAT ya tiene registrada la factura o si su alta sigue pendiente de envío: la API lo rechaza con HTTP `422`. Ver [¿Cuándo no debo subsanar con rechazo previo X?](#¿cuándo-no-debo-subsanar-con-rechazo-previo-x).</Warning>
 
 ### Caso de ejemplo
 
-Dado la secuencia de facturas F4 → F5 → F6, donde cada factura se genera encadenada a la anterior. El resultado del envío es:
+En la secuencia de facturas F4 → F5 → F6, cada factura se genera encadenada a la anterior. Supongamos que el resultado del envío es:
 
-- F4: **Aceptada**, encadenada a la factura del emisor anteriormente procesada por el SIF. Probablemente la F3.
+- F4: **Aceptada**, encadenada a la factura anterior del emisor procesada por el SIF (probablemente F3).
 - F5: **Recibida, pero rechazada** (no queda registrada en la AEAT). Encadenada a F4.
 - F6: **Aceptada**. Encadenada a F5.
 
-F6 apunta a F5, aunque F5 no exista en la AEAT como registro válido, al haber sido rechazado. Esto es válido y está contemplado por el sistema, ya que la AEAT entiende que F5 existió pero fue rechazada y que se ha subsanado o se va a subsanar como indicamos a continuación.
+F6 apunta a F5 aunque F5 no conste en la AEAT como registro válido por haber sido rechazada. El sistema contempla este caso: la AEAT entiende que F5 existió, fue rechazada y se ha subsanado (o se subsanará) como se indica a continuación.
 
 En este punto hay que generar un **registro de subsanación por rechazo previo** de F5 con:
 
 - `previous_rejection_key = X`
 - `correction_key = S`
 
-El registro de subsanación de F5 se encadena al último registro válido del emisor, existente en el SIF en ese momento. En este ejemplo sería F6.
+El registro de subsanación de F5 se encadena al último registro válido del emisor existente en el SIF en ese momento (en este ejemplo, F6).
 
 ### ¿Cuándo no debo subsanar con rechazo previo X?
 
 Con `previous_rejection_key = X` se declara que la factura **no está registrada en la AEAT**. Si la AEAT ya tiene un alta o una anulación de esa factura, rechaza la subsanación como registro duplicado (código 3000).
 
-Para evitarlo, KubiFACTU comprueba si ya existe un alta de la misma factura (mismo número y mismo ejercicio o fecha de expedición, en la misma empresa cliente) y rechaza la petición con HTTP `422` y el error en `previous_rejection_key` (`invoices.<n>.previous_rejection_key` en los lotes) en estos casos:
+Para evitarlo, KubiFACTU comprueba si ya existe un alta de la misma factura (mismo número y mismo ejercicio o fecha de expedición, en la misma empresa cliente). Si se da alguno de los siguientes casos, rechaza la petición con HTTP `422` y devuelve el error en `previous_rejection_key` (`invoices.<n>.previous_rejection_key` en los lotes):
 
 - **El alta original ya está registrada en la AEAT** (`vf_record_registration_status` = `success`, `accepted_with_errors` o `cancelled`). No envíes `X`: si necesitas corregir su contenido, envía una [subsanación ordinaria](/api-reference/facturas/examples/correction) con `correction_key = S` y `previous_rejection_key = N` (u omitido).
 - **El alta original sigue pendiente de envío.** Espera a conocer su resultado, mediante el `callback_url` o [consultando el registro](/openapi-reference/consultar-registro-de-facturación-con-veri*factu), y decide después cómo subsanarla.
@@ -61,15 +61,15 @@ La subsanación con `X` sigue admitiéndose cuando el alta original fue **rechaz
 
 En estos casos hay que emitir una subsanación ordinaria, es decir, una [subsanación SIN registro previo rechazado](/api-reference/facturas/examples/correction).
 
-Para subsanar un registro que ha sido **_aceptado con errores_** por Veri*Factu debemos enviar el campo `correction_key` con el valor `S` y **hay que obviar** el campo `previous_rejection_key` (o enviarlo con el valor `N`). También deberán modificarse los campos que deban ser corregidos.
+Para subsanar un registro **_aceptado con errores_** por Veri*Factu, envía `correction_key` con el valor `S` y **omite** `previous_rejection_key` (o envíalo con el valor `N`). Modifica también los campos que deban corregirse.
 
-<Warning>Solo debe utilizarse la subsanación cuando la AEAT haya **_rechazado_** o **_aceptado con errores_** el registro de forma explícita. Ver [valores posible para `vf_record_registration_status`](/openapi-reference/enviar-registro-de-facturación#response-data-vf-record-registration-status-one-of-0).</Warning>
+<Warning>Solo debe utilizarse la subsanación cuando la AEAT haya **_rechazado_** o **_aceptado con errores_** el registro de forma explícita. Ver [valores posibles para `vf_record_registration_status`](/openapi-reference/enviar-registro-de-facturación#response-data-vf-record-registration-status-one-of-0).</Warning>
 
 ### Caso de ejemplo
 
-Dado la secuencia de facturas F4 → F5 → F6, donde cada factura se genera encadenada a la anterior. El resultado del envío es:
+En la secuencia de facturas F4 → F5 → F6, cada factura se genera encadenada a la anterior. Supongamos que el resultado del envío es:
 
-- F4: **Aceptada**, encadenada a la factura del emisor anteriormente procesada por el SIF. Probablemente la F3.
+- F4: **Aceptada**, encadenada a la factura anterior del emisor procesada por el SIF (probablemente F3).
 - F5: **Aceptada con errores** (queda registrada en la AEAT). Encadenada a F4.
 - F6: **Aceptada**. Encadenada a F5.
 
@@ -77,13 +77,13 @@ En este punto hay que generar un **registro de subsanación** de F5 con:
 
 - `correction_key = S`
 
-El registro de subsanación de F5 **es un registro independiente del de alta** y se encadena al último registro válido del emisor, existente en el SIF en ese momento. En este ejemplo sería F6.
+El registro de subsanación de F5 **es un registro independiente del de alta** y se encadena al último registro válido del emisor existente en el SIF en ese momento (en este ejemplo, F6).
 
 ## ¿Qué debo hacer si no puedo enviar un registro porque VeriFactu tiene problemas técnicos de conexión o no ha superado las validaciones básicas de VeriFactu?
 
 Si el envío falla por un problema técnico de conexión con Veri*Factu o por no superar sus validaciones básicas, **no debes modificar el registro ni generar otra alta o anulación de la misma factura**. El reenvío del mismo registro conserva su UUID, identidad, huella y encadenamiento originales.
 
-La excepción son los errores en el NIF o el nombre del emisor o del representante: reenviar no los resuelve y se tratan como un rechazo. Ver [¿Qué ocurre si Veri*Factu no identifica el NIF o el nombre del emisor?](#¿qué-ocurre-si-veri-factu-no-identifica-el-nif-o-el-nombre-del-emisor)
+La excepción son los errores en el NIF o el nombre del emisor o del representante: reenviar no los resuelve y se tratan como un rechazo. Ver [¿Qué ocurre si Veri*Factu no identifica el NIF o el nombre del emisor?](#¿qué-ocurre-si-veri-factu-no-identifica-el-nif-o-el-nombre-del-emisor).
 
 `vf_post_status = failure` indica un fallo de envío o una respuesta de error; **no demuestra por sí solo que la AEAT no haya recibido el registro**. Un timeout identificable se guarda con `vf_post_status = failure` y `vf_record_registration_status = unknown`, tanto en los envíos directos como en los diferidos, y activa la [conciliación obligatoria](#¿qué-significa-conciliación-obligatoria): KubiFACTU consulta el registro en la AEAT por sí mismo y, mientras no obtiene un resultado definitivo, el reenvío queda bloqueado. No se reclasifican masivamente los registros históricos.
 
@@ -103,9 +103,9 @@ Para los campos de la respuesta y los callbacks, consulta la [referencia de la A
 
 ### ¿Cómo compruebo el resultado desde el panel?
 
-Tras un timeout, la conciliación obligatoria se encarga de comprobar el resultado. Si aun así un registro queda con el envío en **Failure** y el registro en **Unknown**, sin conciliación obligatoria pendiente, por ejemplo un registro histórico, el botón de reenvío conserva su visibilidad, pero requiere dos acciones separadas:
+Tras un timeout, la conciliación obligatoria comprueba el resultado automáticamente. Si aun así un registro queda con estado de envío **Failure** y estado de registro **Unknown** sin conciliación obligatoria pendiente (por ejemplo, un registro histórico), el botón de reenvío sigue visible, pero exige dos acciones separadas:
 
-1. En el primer clic, la confirmación dice **«Sí, comprobar estado»**. Sólo consulta a la AEAT; no reenvía.
+1. En el primer clic, la confirmación dice **«Sí, comprobar estado»**. Solo consulta a la AEAT; no reenvía.
 2. Si la consulta confirma el registro con su identidad y huella, actualiza su estado y evita el reenvío. Si devuelve un **SinDatos válido**, guarda **«No registrado»** (`not_registered`) y permite confirmar el reenvío mediante un segundo clic.
 
 Por ejemplo, la factura histórica F5 está en Failure / Unknown sin conciliación pendiente. Pulsas reenviar y confirmas «Sí, comprobar estado». Si la AEAT confirma F5, el proceso termina sin otro envío. Si responde SinDatos válido, revisas el nuevo estado «No registrado» y vuelves a pulsar reenviar para confirmar el envío del mismo registro.
@@ -114,11 +114,11 @@ Si la consulta falla, es ambigua, carece de huella o no coincide con el registro
 
 El segundo clic comprueba de nuevo el estado actual, la conciliación, el tiempo de espera y la cadena. Si el registro ya se ha resuelto entretanto, no se realiza un reenvío innecesario.
 
-El reenvío web sigue disponible para **root, owner y cliente**, dentro de su ámbito. El botón independiente de consulta sólo es visible para root y owner; el cliente conserva la consulta directa de registros de su empresa y la comprobación mediante el flujo de reenvío.
+El reenvío web sigue disponible para **root, owner y cliente**, dentro de su ámbito. El botón independiente de consulta solo es visible para root y owner; el cliente conserva la consulta directa de registros de su empresa y la comprobación mediante el flujo de reenvío.
 
 ### ¿Qué cambia para las integraciones por API?
 
-El flujo de dos clics pertenece al panel. La API mantiene su autenticación mediante `X-Qbikode-ClientApiKey` y sus operaciones de [consulta](/openapi-reference/consultar-registro-de-facturación-con-veri*factu) (`GET /api/invoices/{invoiceId}/query`) y [reenvío](/openapi-reference/reenviar-registro-de-facturación) (`GET /api/invoices/{invoiceId}/resubmit`). La API de reenvío no impone la comprobación previa del panel para `failure` + `unknown` sin conciliación pendiente. Ante ese resultado incierto, consulta el mismo registro antes de decidir reenviarlo.
+El flujo de dos clics solo aplica al panel web. La API mantiene su autenticación mediante `X-Qbikode-ClientApiKey` y sus operaciones de [consulta](/openapi-reference/consultar-registro-de-facturación-con-veri*factu) (`GET /api/invoices/{invoiceId}/query`) y [reenvío](/openapi-reference/reenviar-registro-de-facturación) (`GET /api/invoices/{invoiceId}/resubmit`). La API de reenvío no impone la comprobación previa del panel para `failure` + `unknown` sin conciliación pendiente. Ante ese resultado incierto, consulta el mismo registro antes de decidir reenviarlo.
 
 Tras un timeout identificable, en cambio, el reenvío devuelve HTTP 409 con motivo `pending_reconciliation` hasta que la conciliación termina. Los envíos iniciales directos y los reenvíos consultan el registro en el momento, y los envíos diferidos, poco después. Si esa consulta no obtiene un resultado definitivo, KubiFACTU la repite periódicamente con un número limitado de intentos. También puedes consultar tú el registro: una consulta con resultado definitivo levanta el bloqueo.
 
@@ -126,7 +126,7 @@ Un mismo registro puede generar más de un callback, por ejemplo tras una consul
 
 #### Seguimiento de la recuperación automática
 
-- Las respuestas incluyen siempre el campo `recovery`: el alta inmediata y la diferida, el listado `GET /api/invoices`, `GET /api/invoices/{invoiceId}`, la consulta, el reenvío, las anulaciones (`/cancel` y `/deferredcancel`), sus equivalentes de KubiBAI y los callbacks. Va relleno en los registros que sigue la recuperación y vale `null` en el resto; si vale `null`, puedes ignorarlo. La respuesta de `POST /api/invoices/batch` no lo incluye.
+- El campo `recovery` aparece siempre en las respuestas de alta inmediata y diferida, el listado (`GET /api/invoices`), la obtención (`GET /api/invoices/{invoiceId}`), la consulta, el reenvío, las anulaciones (`/cancel` y `/deferredcancel`), sus equivalentes de KubiBAI y los callbacks. Contiene datos en los registros seguidos por la recuperación automática y vale `null` en el resto (en cuyo caso puedes ignorarlo). La respuesta de `POST /api/invoices/batch` no lo incluye.
 - KubiFACTU llama a `callback_url` con cada cambio que producen los intentos automáticos: un nuevo `retry`, el paso a `attention` o el final de la recuperación. No llama por el resultado que ya devuelve la propia petición. Por eso `callback_url` también sirve en los envíos inmediatos.
 - Tras un timeout, si la consulta no obtiene un resultado definitivo, KubiFACTU la repite en los siguientes intentos de la recuperación.
 - El reenvío de un registro en recuperación se admite en `retry`, en `attention` y en `pending` si el registro ya se envió. En `processing`, en `resolved` y en un diferido que aún espera su primer envío devuelve HTTP `422`. Mientras la conciliación está pendiente devuelve HTTP `409` con motivo `pending_reconciliation`.
@@ -138,7 +138,7 @@ Conciliar significa **comprobar qué recibió la AEAT antes de permitir otro env
 
 En la API, el bloqueo del propio registro devuelve **HTTP 409**, con `data.error.code = E-INVOICE-SUBMISSION-BLOCKED`, `data.error.errors.reason = pending_reconciliation`, `data.error.errors.blocking_invoice_id = UUID del propio registro` y `data.error.details = null`. Consulta su estado y revisa el resultado antes de volver a solicitar el reenvío; una comprobación fallida o inconcluyente no levanta el bloqueo.
 
-<Warning>La incertidumbre técnica no es un rechazo explícito. Sólo debe utilizarse la subsanación cuando la AEAT haya **rechazado** o **aceptado con errores** el registro de forma explícita. Ver [valores posibles para `vf_record_registration_status`](/openapi-reference/enviar-registro-de-facturación#response-data-vf-record-registration-status-one-of-0).</Warning>
+<Warning>La incertidumbre técnica no es un rechazo explícito. Solo debe utilizarse la subsanación cuando la AEAT haya **rechazado** o **aceptado con errores** el registro de forma explícita. Ver [valores posibles para `vf_record_registration_status`](/openapi-reference/enviar-registro-de-facturación#response-data-vf-record-registration-status-one-of-0).</Warning>
 
 ### ¿Qué ocurre si intento enviar el siguiente registro mientras el anterior sigue pendiente?
 
@@ -213,9 +213,9 @@ Un reenvío no borra un CSV que el registro ya tenga guardado cuando la nueva re
 
 ## Hay un límite de 12 líneas (conceptos) para las facturas. ¿Qué debo hacer si un cliente emite facturas con más de 12 líneas?
 
-La lista de los conceptos facturados deben agruparse por **condición fiscal completa**. En ese sentido, el número máximo de líneas es de 12.
+Los conceptos facturados deben agruparse por **condición fiscal completa**, con un máximo de 12 líneas en el desglose.
 
-<Warning>Esta agrupación responde a la condición fiscal de la operación, y no puede realizarse únicamente por tipo impositivo. En las peticiones con `tax_type_key: "02"` (IPSI), debe usarse `ipsi_tax_regime_key` en lugar de las claves de IVA o IGIC. La API admite los tipos y claves enumerados en la referencia; esto no implica cobertura completa de todos los impuestos ni regímenes IPSI.</Warning>
+<Warning>Esta agrupación responde a la condición fiscal de la operación y no puede hacerse únicamente por tipo impositivo. En las peticiones con `tax_type_key: "02"` (IPSI), debe usarse `ipsi_tax_regime_key` en lugar de las claves de IVA o IGIC. La API admite los tipos y claves enumerados en la referencia; esto no implica cobertura completa de todos los impuestos ni regímenes IPSI.</Warning>
 
 ```
 CONDICIÓN FISCAL COMPLETA =
@@ -224,10 +224,10 @@ vat_tax_regime_key, ipsi_tax_regime_key o igic_tax_regime_key (según `tax_type_
 equalization_tax_rate (si aplica)
 ```
 
-A modo de ejemplo, indicar lo siguiente:
+Por ejemplo:
 
 ### Caso 1: Factura con todas las líneas al 21%
-Si las líneas al 21% se acogen a regímenes diferentes, deben generarse múltiples agrupaciones en el desglose, cada una con su combinación única de `tax_rate` + `vat_tax_regime_key` o `igic_tax_regime_key` + `equalization_tax_rate` (si aplica).
+Si las líneas al 21% se acogen a regímenes diferentes, deben generarse varias agrupaciones en el desglose, cada una con su combinación única de `tax_rate` + `vat_tax_regime_key` o `igic_tax_regime_key` + `equalization_tax_rate` (si aplica).
 
 Ejemplo válido:
 - Línea 1: 21%, régimen general
@@ -237,7 +237,7 @@ El desglose debe contener dos entradas distintas, ambas con tipo 21%, pero con c
 
 ### Caso 2: Factura con líneas al 21% y al 10%
 
-Se pueden informar más de una clave de régimen por cada tipo impositivo, siempre que existan líneas que lo justifiquen.
+Se puede informar más de una clave de régimen para un mismo tipo impositivo, siempre que existan líneas que lo justifiquen.
 
 Ejemplo válido:
 - Línea 1: 21%, régimen general
@@ -251,14 +251,14 @@ El desglose incluirá tres agrupaciones:
 
 ## ¿Cómo se debe aplicar una retención por IRPF a una factura entre profesionales?
 
-En las facturas, a menudo se incluyen menciones, detracciones, adiciones o cantidades que no forman parte de la información **fiscalmente obligatoria** de una factura. A título de ejemplo, podemos mencionar: el recargo financiero (al igual que ocurre con los importes suplidos), la retención por garantía decenal, los suplidos o, en este caso, la retención de IRPF.
+Las facturas suelen incluir menciones, detracciones, adiciones o importes que no forman parte de su información **fiscalmente obligatoria**, como el recargo financiero, la retención por garantía decenal, los suplidos o la retención de IRPF.
 
-Todos estos importes, aunque se incluyen en la factura por su evidente importancia, no son importes "propios" de la factura, razón por la que no afectan a la base ni a la cuota de IVA, ni al "Importe Total" . Se trata de cantidades que alteran el **"total a pagar"** añadiendo o restando cantidades, pero no el **"importe total factura"**. Por ello cuando sea preciso incluirlos en la factura, **esa parte NO integrará el registro de facturación**.
+Aunque figuran en la factura por su relevancia, estos importes no son propios de la operación facturada: no afectan a la base imponible, a la cuota de IVA ni al «Importe total». Solo modifican el **«Total a pagar»** (sumando o restando cantidades), pero no el **«Importe total factura»**. Por ello, cuando deban aparecer en la factura, **no deben incluirse en el registro de facturación**.
 
-A este respecto, a modo de consejo o recomendación, para facilitar la comprensión de este matiz al cliente que reciba la factura, se podrían incluir ambos importes en la factura: "Importe total factura" (que es el que aparece en el QR tributario) y "Total a pagar", debidamente diferenciados.
+Como recomendación, para facilitar la comprensión al destinatario, puedes mostrar ambos importes debidamente diferenciados en la factura: «Importe total factura» (el que aparece en el QR tributario) y «Total a pagar».
 
 ## ¿Cómo informar una factura con IPSI?
 
 Para las nuevas peticiones con `tax_type_key: "02"`, informa `ipsi_tax_regime_key` con una de las claves admitidas (`01`, `08`, `11`, `18`, `19` o `20`) y omite `vat_tax_regime_key` e `igic_tax_regime_key`. La referencia de la API describe el alcance concreto de cada clave; no debe interpretarse como cobertura completa de todos los regímenes IPSI.
 
-La documentación técnica de la AEAT «Sistemas Informáticos de Facturación», versión 1.2.2 de 08/04/2026, apartado 3.1.3 y punto 15.6, admite estas seis claves ([PDF de validaciones y errores](https://www.agenciatributaria.es/static_files/AEAT_Desarrolladores/EEDD/IVA/VERI-FACTU/Validaciones_Errores_Veri-Factu.pdf)). La AEAT indica que la omisión de la clave se avisa hasta el 31/12/2026 y se rechaza desde el 01/01/2027. KubiFACTU validará el campo requerido y las combinaciones incompatibles desde esta actualización, que pueden producir una respuesta HTTP 422.
+La documentación técnica de la AEAT «Sistemas Informáticos de Facturación», versión 1.2.2 de 08/04/2026, apartado 3.1.3 y punto 15.6, admite estas seis claves ([PDF de validaciones y errores](https://www.agenciatributaria.es/static_files/AEAT_Desarrolladores/EEDD/IVA/VERI-FACTU/Validaciones_Errores_Veri-Factu.pdf)). La AEAT indica que la omisión de la clave se avisa hasta el 31/12/2026 y se rechaza desde el 01/01/2027. KubiFACTU valida el campo obligatorio y las combinaciones incompatibles desde esta actualización, lo que puede producir una respuesta HTTP `422`.

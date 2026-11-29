@@ -1,6 +1,6 @@
 openapi: 3.0.0
 info:
-  title: Kubifactu API
+  title: KubiFACTU API
   description: API para el procesamiento y gestión de facturas de Veri*Factu
   version: 1.0.0
   contact:
@@ -19,7 +19,7 @@ paths:
     get:
       summary: Buscar registros de facturación
       description: |
-        Obtiene una lista de registros de facturación que cumplan con los criterios indicados en los parámetros.
+        Devuelve la lista de registros de facturación que cumplen los criterios indicados en los parámetros.
       parameters:
         - name: fiscal_year
           in: query
@@ -30,7 +30,7 @@ paths:
             example: 2026
         - name: full_invoice_number
           in: query
-          description: Número de factura completa.
+          description: Número completo de la factura.
           required: true
           schema:
             type: string
@@ -54,11 +54,11 @@ paths:
     get:
       summary: Consultar la validez de un NIF/CIF
       description: |
-        Hace un consulta al **Web Service de Calidad de datos identificativos** de la AEAT para validar la existencia de un NIF/CIF.
+        Consulta el **Web Service de Calidad de datos identificativos** de la AEAT para validar la existencia de un NIF/CIF.
       parameters:
         - name: nif
           in: query
-          description: NIF/CIF sobre el que se quiere hace la consulta.
+          description: NIF/CIF que se desea consultar.
           required: true
           schema:
             type: string
@@ -66,7 +66,7 @@ paths:
         - name: name
           in: query
           description: |
-            Nombre de la persona jurídica o física que se quiere consultar. Este campo sólo es obligatorio si la consulta es sobre un **persona física**.
+            Nombre de la persona física o jurídica que se desea consultar. Este campo solo es obligatorio si la consulta es sobre una **persona física**.
           required: false
           schema:
             type: string
@@ -167,11 +167,11 @@ components:
       name: X-Qbikode-ClientApiKey
       in: header
       description: |
-        API-KEY de la empresa que hace la petición. Este dato se puede consultar en el panel web, accediendo a la sección _Empresas_ y a la ficha de la empresa.
+        API-KEY de la empresa que realiza la petición. Puedes consultarla en el panel web, dentro de la ficha de la empresa en la sección _Empresas_.
 
     owner_api_key:
       type: apiKey
       name: X-Qbikode-UserApiKey
       in: header
       description: |
-        API-KEY del intermediario que hace la petición. Este dato se puede consultar en el panel web, en la página de _Perfil de usuario_.
+        API-KEY del intermediario que realiza la petición. Puedes consultarla en el panel web, en la página _Perfil de usuario_.

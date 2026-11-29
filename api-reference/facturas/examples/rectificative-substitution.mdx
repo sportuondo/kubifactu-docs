@@ -1,5 +1,5 @@
 ---
-title: 'Factura en rectificativa por sustitución'
+title: 'Factura rectificativa por sustitución'
 description: 'Generación de una factura rectificativa por sustitución'
 ---
 
@@ -11,7 +11,7 @@ import ClientDefaultHeaders from '/snippets/client-default-headers.mdx';
 
 ## Cuerpo JSON de la petición
 
-Esta factura rectifica y sustituye a una factura anterior (`2026-000008`) que tenía como base imponible `200.00€` y un IVA total de `42.00€`. La nueva factura tendrá una base imponible de `100.00€` y un IVA total de `21.00€`.
+Esta factura rectifica y sustituye a la factura anterior (`2026-000008`), que tenía una base imponible de `200.00€` y un IVA total de `42.00€`, por una nueva con base imponible de `100.00€` e IVA total de `21.00€`.
 
 * El campo `invoice_type_key` utiliza el valor `R1` (Factura Rectificativa (Error fundado en derecho y Art. 80 Uno Dos y Seis LIVA)).
 * El campo `rectificative_type_key` tiene el valor `S`.

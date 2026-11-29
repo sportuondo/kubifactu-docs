@@ -11,7 +11,7 @@ import ClientDefaultHeaders from '/snippets/client-default-headers.mdx';
 
 ## Cuerpo JSON de la petición
 
-El campo `invoice_type_key` utiliza el valor `F2` (Factura Simplificada y Facturas sin identificación del destinatario art. 6.1.d RD 1619/2012) y no se incluyen destinatarios (`recipients`) de la factura.
+Utiliza `invoice_type_key` con el valor `F2` (Factura simplificada y facturas sin identificación del destinatario, art. 6.1.d del RD 1619/2012) y omite el campo `recipients` (destinatarios).
 
 <CodeGroup>
 ```json JSON

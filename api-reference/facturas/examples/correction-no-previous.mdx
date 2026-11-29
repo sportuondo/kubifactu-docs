@@ -11,11 +11,11 @@ import ClientDefaultHeaders from '/snippets/client-default-headers.mdx';
 
 ## Cuerpo JSON de la petición
 
-Para subsanar un registro que ha sido rechazado anteriormente por Veri*Factu, y que por tanto no está registrado en la AEAT, debemos enviar el campo `correction_key` con el valor `S` y el campo `previous_rejection_key` con el valor `X`. El resto de campos del registro se pueden mantener idénticos al original.
+Para subsanar un registro rechazado previamente por Veri*Factu (y que, por tanto, no está registrado en la AEAT), envía `correction_key` con el valor `S` y `previous_rejection_key` con el valor `X`. El resto de los campos del registro pueden mantenerse idénticos a los del original.
 
 <Note>Un fallo técnico en el envío no es un rechazo. En ese caso no se subsana: [se reenvía el mismo registro](/faq#¿qué-debo-hacer-si-no-puedo-enviar-un-registro-porque-verifactu-tiene-problemas-técnicos-de-conexión-o-no-ha-superado-las-validaciones-básicas-de-verifactu) sin modificarlo.</Note>
 
-<Warning>Con `previous_rejection_key = X` se declara que la factura **no está registrada en la AEAT**. Si en KubiFACTU existe un alta de la misma factura (mismo número y mismo ejercicio o fecha de expedición, en la misma empresa cliente) que ya está registrada en la AEAT o que sigue pendiente de envío, la API rechaza la petición con HTTP `422`. Si la factura ya está registrada y necesitas corregirla, utiliza una [subsanación ordinaria](/api-reference/facturas/examples/correction) con `previous_rejection_key = N`. Si el alta sigue pendiente, espera a conocer su resultado. [Más información](/faq#¿cuándo-no-debo-subsanar-con-rechazo-previo-x).</Warning>
+<Warning>Con `previous_rejection_key = X` declaras que la factura **no está registrada en la AEAT**. Si en KubiFACTU existe un alta de la misma factura (mismo número y mismo ejercicio o fecha de expedición, en la misma empresa cliente) que ya está registrada en la AEAT o sigue pendiente de envío, la API rechaza la petición con HTTP `422`. Para corregir una factura ya registrada, usa una [subsanación ordinaria](/api-reference/facturas/examples/correction) con `previous_rejection_key = N`; si el alta sigue pendiente, espera a conocer su resultado. [Más información](/faq#¿cuándo-no-debo-subsanar-con-rechazo-previo-x).</Warning>
 
 <CodeGroup>
 ```json JSON

@@ -12,27 +12,27 @@ Las URL base de los servidores de producción y de pruebas son las siguientes:
 * Servidor de producción: `https://api.kubifactu.com`
 * Servidor de pruebas: `https://devapi.kubifactu.com`
 
-## Autentificación
+## Autenticación
 
-Para poder procesar registros de facturación, nuestra API requiere que se identifique a la empresa emisora mediante **API-KEY**: se trata de una clave que es necesario incluir en los encabezados HTTP de las peticiones. Esta clave se puede encontrar en nuestro panel dentro de la ficha de cada empresa. Consulta la [referencia de la API](/openapi-reference/enviar-registro-de-facturación) para saber cómo incluir el encabezado HTTP de identificación de la empresa.
+Para procesar registros de facturación, la API requiere identificar a la empresa emisora mediante una **API-KEY** en los encabezados HTTP de cada petición. Puedes encontrar esta clave en el panel web, dentro de la ficha de cada empresa. Consulta la [referencia de la API](/openapi-reference/enviar-registro-de-facturación) para ver cómo incluir este encabezado.
 
-Las empresas se pueden dar de alta bien desde el panel web (sección *Empresas*) o bien [vía API](/openapi-reference/crear-una-nueva-empresa).
+Puedes dar de alta las empresas desde el panel web (sección *Empresas*) o [vía API](/openapi-reference/crear-una-nueva-empresa).
 
 ## Certificados
 
-La firma de las comunicaciones con la AEAT debe firmarse con un certificado autorizado. Nosotros hacemos las veces de intermediarios, con lo que no es necesario tener un certificado para cada empresa cliente que emite registros de facturación a la AEAT. Además, **cada intermediario puede optar por usar su propio certificado** (en lugar del nuestro) para la firma de las comunicaciones. Para ello, el intermediario debe estar [registrado como apoderado o colborador social en la AEAT](https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/colaboracion-social-ayuda-tecnica/alta-gestion-censo-colaboradores-sociales.html), concretamente en la sección de [alta y gestión en el censo de colaboradores sociales](https://www1.agenciatributaria.gob.es/wlpl/TOCS-COLA/identificaAlta.faces).
+Las comunicaciones con la AEAT deben firmarse con un certificado autorizado. Como KubiFACTU actúa como intermediario, no necesitas un certificado para cada empresa cliente que emite registros de facturación. Además, **cada intermediario puede optar por usar su propio certificado** en lugar del nuestro. Para ello, debe estar [registrado como apoderado o colaborador social en la AEAT](https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/colaboracion-social-ayuda-tecnica/alta-gestion-censo-colaboradores-sociales.html), en la sección de [alta y gestión en el censo de colaboradores sociales](https://www1.agenciatributaria.gob.es/wlpl/TOCS-COLA/identificaAlta.faces).
 
 ## Los registros de facturación
 
-Los registros de facturación son los envíos que se hacen a Veri*Factu (AEAT) para el **alta, subsanación y anulación de facturas**.
+Los registros de facturación son los envíos que se remiten a Veri*Factu (AEAT) para el **alta, la subsanación y la anulación de facturas**.
 
 ## Obligatoriedad del envío de las facturas a Veri*Factu y QR
 
-Salvo en el caso de los [registros de facturación diferidos](#registros-de-facturación-diferidos), el **registro de facturación** se genera en el momento en que la los datos de la factura son remitidos a nuestro sistema. Tras la generación del registro de facturación este se envía a Veri*Factu (AEAT) para su validación y registro.
+Salvo en los [registros de facturación diferidos](#registros-de-facturación-diferidos), el **registro de facturación** se genera en cuanto se remiten los datos de la factura a KubiFACTU y se envía a continuación a Veri*Factu (AEAT) para su validación y registro.
 
-<Warning>La factura debe ser entregada al receptor (ya sea en versión impresa o digital) con un **QR de cotejo** que le permita verificar que la factura ha sido correctamente remitida a la AEAT. Junto al QR deberá aparecer la frase **«Factura verificable en la sede electrónica de la AEAT» o «VERI*FACTU»**, que deberá tener un tipo de letra y tamaño bien visibles, similares a los del resto de datos de la factura. El código QR deberá tener un tamaño entre **30x30 y 40x40 milímetros**.</Warning>
+<Warning>La factura entregada al receptor (impresa o digital) debe incluir un **QR de cotejo** que le permita verificar que se ha remitido correctamente a la AEAT. Junto al QR debe aparecer la frase **«Factura verificable en la sede electrónica de la AEAT»** o **«VERI*FACTU»**, con una tipografía y un tamaño bien visibles, similares a los del resto de los datos de la factura. El código QR debe medir entre **30 × 30 y 40 × 40 milímetros**.</Warning>
 
-<Info>El QR de cotejo lo genera nuestro servicio una vez recibida y procesada la factura adecuadamente.</Info>
+<Info>KubiFACTU genera el QR de cotejo una vez recibida y procesada correctamente la factura.</Info>
 
 ## Colocar el QR en la factura
 
@@ -62,24 +62,26 @@ Consulta el [artículo 21 de la Orden HAC/1177/2024](https://www.boe.es/buscar/a
 
 ## Registros de facturación diferidos
 
-La Agencia Estatal de Administración Tributaria (AEAT) impone ciertos límites al número de solicitudes que un obligado tributario (un CIF/NIF de empresa) puede realizar en un período de tiempo determinado. Actualmente, el límite predeterminado es de una solicitud cada 60 segundos. Para gestionar esto, proporcionamos dos campos de respuesta, `next_request_waiting_time` y `next_request_datetime`, que indican el tiempo de espera necesario antes de enviar otra solicitud. En caso de que se emitan múltiples registros de facturación en el margen de tiempo especificado, ofrecemos una función de **envío de registros de facturación en diferido**. En tales casos, nuestro sistema genera los datos mínimos esenciales requeridos, como códigos QR y otros elementos necesarios, para los registros de facturación. Sin embargo, en lugar de enviarlos inmediatamente a la AEAT, espera hasta que hayan transcurrido los márgenes de tiempo especificados por la AEAT para el emisor respectivo.
+La Agencia Estatal de Administración Tributaria (AEAT) limita cuántas solicitudes puede realizar un obligado tributario (un CIF/NIF de empresa) en un periodo determinado; el límite predeterminado actual es de una solicitud cada 60 segundos. Para ayudarte a respetarlo, las respuestas incluyen los campos `next_request_waiting_time` y `next_request_datetime`, que indican cuánto esperar antes del siguiente envío.
 
-El envío de registros de facturación en diferido se realiza utilizando los mismos datos que en los registros de facturación no-diferidos, pero apuntando a URLs diferentes. Por ejemplo:
+Si necesitas emitir varios registros de facturación dentro de ese margen, puedes utilizar el **envío de registros de facturación en diferido**. En este modo, KubiFACTU genera de inmediato los datos mínimos necesarios del registro (como el código QR y otros elementos requeridos), pero aplaza el envío a la AEAT hasta que transcurra el tiempo de espera fijado para ese emisor.
 
-- URL de **alta** de facturas **no-diferidas**: `…/api/invoices`
+Los envíos diferidos utilizan los mismos datos que los no diferidos, pero se remiten a URLs distintas. Por ejemplo:
+
+- URL de **alta** de facturas **no diferidas**: `…/api/invoices`
 - URL de **alta** de facturas **diferidas**: `…/api/invoices/deferred`
-- URL de **anulación** de facturas **no-diferidas**: `…/api/invoices/{ID}/cancel`
+- URL de **anulación** de facturas **no diferidas**: `…/api/invoices/{ID}/cancel`
 - URL de **anulación** de facturas **diferidas**: `…/api/invoices/{ID}/deferredcancel`
 
-Una vez el registro se ha enviado y se ha obtenido la respuesta de la AEAT, se envía la información de respuesta en formato JSON a la URL indicada en el campo `callback_url` indicado en la petición de alta o anulación de registro de facturación. Para más información consulta las correspondientes APIs de envíos y anulaciones de facturas.
+Cuando el registro se envía y se obtiene respuesta de la AEAT, KubiFACTU remite el resultado en formato JSON a la URL indicada en el campo `callback_url` de la petición de alta o anulación. Consulta los endpoints de envío y anulación de facturas para ver todos los detalles.
 
 Un mismo registro puede generar más de un callback, por ejemplo tras una consulta o un reenvío. Correlaciona cada callback por `id` y procésalo de forma idempotente.
 
-<Warning>En el caso de un registro de facturación "normal" se obtiene el resultado de aceptación por parte de la AEAT **de forma inmediata**, mientras que para un registro de facturación en diferido **se debe esperar** a que nuestro sistema haga el envío y se procese la respuesta de la AEAT. En este punto el registro puede ser *aceptado*, *aceptado con errores* o *rechazado*.</Warning>
+<Warning>En un registro de facturación «normal» recibes el resultado de la AEAT **de forma inmediata**. En un registro en diferido **debes esperar** a que KubiFACTU haga el envío y procese la respuesta de la AEAT; entonces el registro quedará *aceptado*, *aceptado con errores* o *rechazado*.</Warning>
 
-<Tip>Si la empresa cliente no necesita emitir registros de facturación por debajo de los márgenes de tiempo indicados por la AEAT (por defecto, un registro cada 60 segundos), es más simple y directo emitir registros de facturación "normales", es decir, NO DIFERIDOS, ya que la validación por parte de la AEAT se realiza de forma directa, sin esperas ni procesos de callback.</Tip>
+<Tip>Si la empresa cliente no necesita emitir registros por debajo del intervalo mínimo fijado por la AEAT (por defecto, un registro cada 60 segundos), resulta más sencillo emitir registros «normales» (no diferidos): la validación de la AEAT es directa, sin esperas ni gestión de callbacks.</Tip>
 
-Un envío inmediato que falla y deja la cadena esperando también recibe callbacks: KubiFACTU lo reintenta por su cuenta y cada reintento llama a `callback_url` si la petición lo incluía. Con los registros diferidos, los reintentos generan callbacks adicionales del mismo registro. Ver [¿Qué es la recuperación automática de envíos?](/faq#¿qué-es-la-recuperación-automática-de-envíos)
+Un envío inmediato que falla y deja la cadena esperando también recibe callbacks: KubiFACTU lo reintenta por su cuenta y cada reintento llama a `callback_url` si la petición lo incluía. Con los registros diferidos, los reintentos generan callbacks adicionales del mismo registro. Ver [¿Qué es la recuperación automática de envíos?](/faq#¿qué-es-la-recuperación-automática-de-envíos).
 
 ## Sistemas informáticos de facturación (SIF)
 
@@ -114,13 +116,13 @@ Si integras tu ERP con KubiFACTU, el productor suele ser quien desarrolla ese ER
 
 ## Encadenamiento (trazabilidad) y SIFs
 
-La trazabilidad se refiere a que se pueda garantizar que no hay "huecos" o "saltos" en la secuencia de generación de los registros de facturación correspondientes a las facturas expedidas utilizando un determinado **Sistema Informático de Facturación (SIF)**, así como que dicha secuencia se corresponde con la de la fecha y hora de generación empleadas.
+La trazabilidad garantiza que no haya "huecos" ni "saltos" en la secuencia de generación de los registros de facturación expedidos con un **Sistema Informático de Facturación (SIF)**, y que esa secuencia coincida con la fecha y hora de generación de cada registro.
 
 Los registros de facturación se encadenan de forma independiente para cada empresa emisora dentro de cada SIF. Es decir, **existe una única cadena de registros de facturación por cada pareja de SIF y empresa emisora**.
 
 KubiFACTU calcula el encadenamiento en el servidor a partir de los registros que ya ha procesado para esa pareja. Tu integración no necesita saber cuál fue la factura anterior.
 
-La pareja de SIF y empresa también determina qué registros esperan cuando uno se atasca. Si un registro está pendiente de envío o su resultado es incierto, los siguientes de la misma empresa y el mismo SIF esperan: en los envíos síncronos, la API devuelve HTTP `409` con el código `E-INVOICE-SUBMISSION-BLOCKED`; en los diferidos, quedan en cola. Ver [¿Qué ocurre si intento enviar el siguiente registro mientras el anterior sigue pendiente?](/faq#¿qué-ocurre-si-intento-enviar-el-siguiente-registro-mientras-el-anterior-sigue-pendiente)
+La pareja de SIF y empresa también determina qué registros esperan cuando uno se atasca. Si un registro está pendiente de envío o su resultado es incierto, los siguientes de la misma empresa y el mismo SIF esperan: en los envíos síncronos, la API devuelve HTTP `409` con el código `E-INVOICE-SUBMISSION-BLOCKED`; en los diferidos, quedan en cola. Ver [¿Qué ocurre si intento enviar el siguiente registro mientras el anterior sigue pendiente?](/faq#¿qué-ocurre-si-intento-enviar-el-siguiente-registro-mientras-el-anterior-sigue-pendiente).
 
 ### Empresas distintas: basta con un SIF
 
@@ -139,19 +141,19 @@ Separar SIFs no permite enviar más rápido. La [espera entre envíos](#registro
 
 ## Rectificaciones, subsanaciones y anulaciones
 
-1. Si los errores detectados **tras la emisión** están previstos en el Reglamento de Obligaciones de Facturación (ROF), aprobado por el Real Decreto 1619/2012, deberá efectuarse su rectificación de acuerdo con el procedimiento que indique el ROF según el tipo de error de que se trate, lo que implica expedir nueva/s factura/s rectificativas de la factura original errónea, en la/s que se pondrán los códigos de los campos de RF qué le/s corresponda/n de entre los que se detallan en la OM HAC/1177/2024.
-2. Si los errores detectados tras la emisión NO están contemplados en el ROF, pero afectan a campos del registro de facturación (RF) generado al emitir la factura (que, digamos, "no se ven" en la factura impresa, es decir, son campos "internos", como ciertas codificaciones tributarias), se debe corregir la factura original (esos datos "internos" de la misma) y se debe generar un RF de alta de subsanación de esa factura donde conste ya la nueva información que proceda.
+1. **Errores previstos en el ROF:** si los errores detectados **tras la emisión** están contemplados en el Reglamento de Obligaciones de Facturación (ROF, aprobado por el Real Decreto 1619/2012), debe aplicarse el procedimiento de rectificación que corresponda según el tipo de error. Esto implica expedir una o varias facturas rectificativas de la factura original errónea, indicando los códigos de los campos del registro de facturación (RF) que procedan según la Orden HAC/1177/2024.
+2. **Errores no previstos en el ROF que afectan al RF:** si los errores detectados tras la emisión no están contemplados en el ROF pero afectan a campos del registro de facturación (RF) generado al emitir la factura —campos internos que no aparecen en la factura impresa, como ciertas codificaciones tributarias—, deben corregirse esos datos internos en la factura original y generarse un nuevo RF de alta de **subsanación** con la información correcta.
 
-    Por lo que se refiere al concepto de **subsanación**, este se produce cuando se detecta un error en algún dato del RF cuyo "arreglo" no suponga tener que emplear el procedimiento de rectificación de la factura según el ROF. En este caso, bastará con "reparación o subsanación" de los datos erróneos que había en del registro original mediante la generación de un nuevo registro de alta de subsanación (que tendrá ya los datos correctos).
-3. Si los errores detectados tras la emisión NO están contemplados en el ROF ni afectan a campos del registro de facturación (RF) generado al emitir la factura, se corrige la factura original sin que sea preciso generar un nuevo RF de ningún tipo.
-4. Si se considera que "toda la factura" en sí misma está mal o no debería haberse emitido, siempre que para solucionarlo no deba emplearse algún procedimiento (de rectificativa u otro) previsto en el ROF, se podrá "anular" generando para ello un RF de anulación.
+    La **subsanación** se aplica, por tanto, cuando un error en un dato del RF puede corregirse sin recurrir al procedimiento de rectificación previsto en el ROF: basta con generar un nuevo registro de alta de subsanación que ya incluya los datos correctos.
+3. **Errores no previstos en el ROF que no afectan al RF:** si los errores detectados tras la emisión no están contemplados en el ROF ni afectan a campos del RF generado al emitir la factura, basta con corregir la factura original sin generar ningún nuevo RF.
+4. **Facturas que no debieron emitirse:** si toda la factura es errónea o no debería haberse emitido —siempre que para solucionarlo no corresponda emplear una factura rectificativa u otro procedimiento previsto en el ROF—, puede anularse generando un RF de anulación.
 
-Con carácter general, todas las facturas emitidas, en la medida en que respondan a operaciones realmente efectuadas (como es el caso habitual) **no pueden anularse**. En el caso de que exista alguna diferencia entre lo facturado y la realidad, por ejemplo, que por un defecto de cantidades o de calidades, o por otras razones, y se deba modificar su importe, procederá la emisión de una factura rectificativa, en los términos que establece el ROF (Reglamento de Obligaciones de Facturación, aprobado por el Real Decreto 1619/2012) y la Ley y Reglamento del IVA. Esa rectificación, con carácter general, puede realizarse por medio de la sustitución de la factura inicial por una nueva factura o bien por la modificación de la factura inicial.
+Con carácter general, las facturas emitidas que responden a operaciones realmente efectuadas (el caso habitual) **no pueden anularse**. Si existe alguna diferencia entre lo facturado y la realidad —por ejemplo, por un defecto de cantidades o calidades, o por otro motivo que obligue a modificar su importe—, procede emitir una factura rectificativa conforme al ROF (Real Decreto 1619/2012) y a la Ley y el Reglamento del IVA. Por lo general, esa rectificación puede hacerse sustituyendo la factura inicial por una nueva o modificando la factura inicial.
 
 ## ¿Qué debo hacer si no puedo enviar un registro porque Veri*Factu me lo ha rechazado?
 
 En estos casos hay que emitir una [subsanación con registro previo rechazado](/api-reference/facturas/examples/correction-no-previous).
 
-Para subsanar un registro que ha sido rechazado anteriormente por rechazo de Veri*Factu debemos enviar el campo `correction_key` con el valor `S` y el campo `previous_rejection_key` con el valor `X`. El resto de campos del registro se pueden mantener idénticos al original.
+Para subsanar un registro rechazado previamente por Veri*Factu, envía `correction_key` con el valor `S` y `previous_rejection_key` con el valor `X`. El resto de los campos del registro pueden mantenerse idénticos a los del original.
 
-<Warning>No envíes `previous_rejection_key = X` si la AEAT ya tiene registrada la factura o si su alta sigue pendiente de envío: la API lo rechaza con HTTP `422`. Ver [¿Cuándo no debo subsanar con rechazo previo X?](/faq#¿cuándo-no-debo-subsanar-con-rechazo-previo-x)</Warning>
+<Warning>No envíes `previous_rejection_key = X` si la AEAT ya tiene registrada la factura o si su alta sigue pendiente de envío: la API lo rechaza con HTTP `422`. Ver [¿Cuándo no debo subsanar con rechazo previo X?](/faq#¿cuándo-no-debo-subsanar-con-rechazo-previo-x).</Warning>

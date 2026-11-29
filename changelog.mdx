@@ -34,7 +34,7 @@ description: 'Registro de actualizaciones de la documentación'
 </Update>
 
 <Update label="2026-10-05" description="Actualización documental">
-  - Aclarado en la [FAQ](/faq) el flujo del panel para envíos Failure / Unknown: el primer clic comprueba el estado en la AEAT y, sólo tras un SinDatos válido, un segundo clic permite confirmar el reenvío. Se detallan sus diferencias con la API.
+  - Aclarado en la [FAQ](/faq) el flujo del panel para envíos Failure / Unknown: el primer clic comprueba el estado en la AEAT y, solo tras un SinDatos válido, un segundo clic permite confirmar el reenvío. Se detallan sus diferencias con la API.
   - Documentado el bloqueo por conciliación obligatoria en el [endpoint de reenvío](/openapi-reference/reenviar-registro-de-facturación): HTTP 409 con motivo `pending_reconciliation` y el UUID del propio registro. Se mantienen los motivos de bloqueo por registros anteriores y la distinción entre timeout, resultado incierto y rechazo explícito.
   - Aclarado el significado del campo `csv` (Código Seguro de Verificación) en las respuestas y callbacks de registros de facturación: un `csv` vacío no implica que el registro no esté acreditado, porque la AEAT no lo devuelve en consultas posteriores. Para conocer el estado hay que usar `vf_record_registration_status`. Más detalle en la [FAQ](/faq).
 </Update>
@@ -61,7 +61,7 @@ description: 'Registro de actualizaciones de la documentación'
 
 <Update label="2025-12-18" description="v1.1.8">
   - Se ha añadido un nuevo endpoint para [reenviar facturas](openapi-reference/reenviar-registro-de-facturación). Este endpoint es útil para registros que fallaron **por un problema técnico de conexión** (timeout, error del servidor o falta de respuesta) en el envío inicial. Se puede leer más al respecto en [nuestra FAQ](/faq#¿qué-debo-hacer-si-no-puedo-enviar-un-registro-porque-veri-factu-tiene-problemas-técnicos-de-conexión).
-  - Las respuestas de los registros de facturación incluyen el campo `vf_response_body` con la respuesta devuelta por Veri*factu.
+  - Las respuestas de los registros de facturación incluyen el campo `vf_response_body` con la respuesta devuelta por Veri*Factu.
   - El endpoint para [listar registros de facturación con filtros](openapi-reference/listar-registros-de-facturación-con-filtros) acepta un nuevo parámetro boolean `with_problems` para filtrar registros de facturación que hayan tenido cualquier tipo de problema en el registro de Veri*Factu.
 </Update>
 
@@ -91,20 +91,20 @@ description: 'Registro de actualizaciones de la documentación'
 </Update>
 
 <Update label="2025-10-15" description="v1.1.3">
-  - Añadido campo [`client_invoice_id`](/openapi-reference/enviar-registro-de-facturación#body-client-invoice-id) a la creación de registros de facturación para poder espcificar el identificador único de la factura **dentro del sistema del cliente** y poder hacer referencia a ella en sucesivas consultas sobre la factura.
+  - Añadido el campo [`client_invoice_id`](/openapi-reference/enviar-registro-de-facturación#body-client-invoice-id) a la creación de registros de facturación para poder especificar el identificador único de la factura **dentro del sistema del cliente** y referenciarla en consultas posteriores.
 </Update>
 
 <Update label="2025-10-10" description="v1.1.2">
-  - Documentación con [indicaciones para el paso al entorno de producción](/toproduction) para consultar la validez de un NIF/CIF.
+  - Documentación con [indicaciones para el paso al entorno de producción](/toproduction).
 </Update>
 
 <Update label="2025-09-29" description="v1.1.1">
-  - Nuevo [endpoint para consulta NIF/CIF con el Web Service de Calidad de datos identificativos de la AEAT](/openapi-common/consultar-la-validez-de-un-nifcif) para consultar la validez de un NIF/CIF.
+  - Nuevo [endpoint para consultar la validez de un NIF/CIF con el Web Service de Calidad de datos identificativos de la AEAT](/openapi-common/consultar-la-validez-de-un-nifcif).
 </Update>
 
 <Update label="2025-09-24" description="v1.1.1">
   - Nuevo [endpoint para buscar registros de facturación por año fiscal y número de factura](/openapi-common/buscar-registros-de-facturación).
-  - Se han añadido más campos a la respuestas de registros de facturación: `issue_date`, `created_at` y `csv` (Código Seguro de Verificación).
+  - Se han añadido más campos a las respuestas de registros de facturación: `issue_date`, `created_at` y `csv` (Código Seguro de Verificación).
 </Update>
 
 <Update label="2025-08-25" description="v1.1.1">
@@ -133,8 +133,8 @@ description: 'Registro de actualizaciones de la documentación'
 </Update>
 
 <Update label="2025-04-25" description="v0.2.1beta">
-  - Nevo endpoint para obtener información de un factura concreta.
-  - La información sobre registros de facturación incluye el campo `xml_contents` con los contenidos del XML enviado a Veri*Factu.
+  - Nuevo endpoint para obtener información de una factura concreta.
+  - La información sobre registros de facturación incluye el campo `xml_contents` con el contenido del XML enviado a Veri*Factu.
 </Update>
 
 <Update label="2025-04-08" description="v0.2.0beta">
@@ -143,17 +143,17 @@ description: 'Registro de actualizaciones de la documentación'
 </Update>
 
 <Update label="2025-04-01" description="v0.1.1beta">
-  En las respuestas para los envíos de nuevos registros de facturación y  anulaciones de facturas se añaden los campos `next_request_waiting_time` y `next_request_datetime` para indicar el tiempo de espera desde la última petición y la fecha y hora a la que se puede realizar otro envío para la empresa cliente.
+  En las respuestas de envío de nuevos registros de facturación y anulaciones de facturas se añaden los campos `next_request_waiting_time` y `next_request_datetime`, que indican el tiempo de espera desde la última petición y la fecha y hora a partir de la cual se puede realizar otro envío para la empresa cliente.
 </Update>
 
 <Update label="2025-03-26" description="v0.1.0beta">
-  Ya no es necesario gestionar certificados por cada empresa cliente. KubiFactu hace las veces de intermediario con lo que ya no es necesario enviar la contraseña de certificado en las peticiones.
+  Ya no es necesario gestionar certificados por cada empresa cliente. KubiFACTU actúa como intermediario, por lo que ya no hace falta enviar la contraseña del certificado en las peticiones.
 
-  Los endpoints de actualización de datos de empresas han sido actualizados para obviar la información referente al certificado.
+  Los endpoints de actualización de datos de empresas se han actualizado para omitir la información referente al certificado.
 </Update>
 
 <Update label="2025-03-25" description="v0.0.1beta">
-  En la respuesta del endpoint _**Enviar registro de facturación**_ los campos `qr_value` y `qr_image` pueden ser `null`. Esto ocurre cuando la factura ha sido rechazada por VeriFactu.
+  En la respuesta del endpoint _**Enviar registro de facturación**_, los campos `qr_value` y `qr_image` pueden ser `null` cuando la factura ha sido rechazada por Veri*Factu.
 </Update>
 
 <Update label="2025-01-08" description="v0.0.1beta">
