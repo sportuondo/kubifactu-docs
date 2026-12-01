@@ -260,7 +260,7 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La cabecera `Retry-After` indica los segundos que debes esperar antes de repetir la petición, y `X-RateLimit-Limit`, el límite de peticiones por segundo.
           content:
             application/json:
               schema:
@@ -401,7 +401,7 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La cabecera `Retry-After` indica los segundos que debes esperar antes de repetir la petición, y `X-RateLimit-Limit`, el límite de peticiones por segundo.
           content:
             application/json:
               schema:
@@ -574,7 +574,7 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La cabecera `Retry-After` indica los segundos que debes esperar antes de repetir la petición, y `X-RateLimit-Limit`, el límite de peticiones por segundo.
           content:
             application/json:
               schema:
@@ -642,7 +642,7 @@ paths:
                 $ref: '#/components/schemas/ValidationErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La cabecera `Retry-After` indica los segundos que debes esperar antes de repetir la petición, y `X-RateLimit-Limit`, el límite de peticiones por segundo.
           content:
             application/json:
               schema:
@@ -804,7 +804,7 @@ paths:
                 $ref: '#/components/schemas/ValidationErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La cabecera `Retry-After` indica los segundos que debes esperar antes de repetir la petición, y `X-RateLimit-Limit`, el límite de peticiones por segundo.
           content:
             application/json:
               schema:
@@ -1013,7 +1013,7 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La cabecera `Retry-After` indica los segundos que debes esperar antes de repetir la petición, y `X-RateLimit-Limit`, el límite de peticiones por segundo.
           content:
             application/json:
               schema:
@@ -1091,7 +1091,7 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
         '429':
           description: |
-            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La respuesta no incluye la cabecera `Retry-After`: espera un segundo antes de repetir la petición.
+            Se ha superado el límite de peticiones por segundo de la empresa cliente o el de la dirección IP si no se envía una API-KEY válida. Este límite se comprueba antes de validar la API-KEY. La cabecera `Retry-After` indica los segundos que debes esperar antes de repetir la petición, y `X-RateLimit-Limit`, el límite de peticiones por segundo.
           content:
             application/json:
               schema:
