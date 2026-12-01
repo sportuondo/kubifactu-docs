@@ -988,6 +988,7 @@ paths:
 
             - `callback_url`: no es una URL `https` o supera los 255 caracteres.
             - `invoice_id`: no existe ningún registro con ese ID en la empresa cliente de la API-KEY.
+            - `invoice_is_cancellation`: el ID corresponde a un registro de anulación. Para volver a anular la factura, usa el ID de su registro de alta.
             - `invoice_record_exists`: ya existe una anulación de esa factura pendiente de envío o aceptada por la AEAT. El mensaje incluye el ID de la anulación existente.
             - `is_rate_limited`: la AEAT pidió esperar tras el último envío de la empresa cliente y el plazo no ha terminado. El mensaje indica hasta cuándo. Espera hasta esa hora o usa la anulación en diferido.
             - `client_is_disabled`: la empresa cliente está desactivada.
@@ -1066,6 +1067,7 @@ paths:
 
             - `callback_url`: no es una URL `https` o supera los 255 caracteres.
             - `invoice_id`: no existe ningún registro con ese ID en la empresa cliente de la API-KEY.
+            - `invoice_is_cancellation`: el ID corresponde a un registro de anulación. Para volver a anular la factura, usa el ID de su registro de alta.
             - `invoice_record_exists`: ya existe una anulación de esa factura pendiente de envío o aceptada por la AEAT. El mensaje incluye el ID de la anulación existente.
             - `client_is_disabled`: la empresa cliente está desactivada.
 
@@ -2378,7 +2380,7 @@ components:
             request_id:
               type: string
               description: Identificador de la petición como referencia para el soporte técnico.
-              example: "2cc8ef846029ec69613711ad1d85f6dfebf16ffb"
+              example: "9ded9e2c-d59e-4432-a926-652cbcfac365"
             sif_id:
               type: string
               description: ID del SIF utilizado para la creación del registro.
@@ -2510,7 +2512,7 @@ components:
             request_id:
               type: string
               description: Identificador de la petición como referencia para el soporte técnico.
-              example: "2cc8ef846029ec69613711ad1d85f6dfebf16ffb"
+              example: "9ded9e2c-d59e-4432-a926-652cbcfac365"
             sif_id:
               type: string
               description: ID del SIF utilizado para la creación del registro.
@@ -2656,7 +2658,7 @@ components:
         request_id:
           type: string
           description: Identificador de la petición como referencia para el soporte técnico.
-          example: "2cc8ef846029ec69613711ad1d85f6dfebf16ffb"
+          example: "9ded9e2c-d59e-4432-a926-652cbcfac365"
         fiscal_year:
           type: integer
           description: Año fiscal de la factura.

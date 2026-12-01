@@ -3,6 +3,11 @@ title: Actualizaciones
 description: 'Registro de actualizaciones de la documentación'
 ---
 
+<Update label="PENDIENTE-FECHA-DESPLIEGUE" description="Anulación">
+  - Las anulaciones (`/cancel` y `/deferredcancel`, también en KubiBAI) responden HTTP 422 con el error `invoice_is_cancellation` si el ID corresponde a un registro de anulación. Para volver a anular una factura, por ejemplo tras una anulación rechazada, usa el ID de su registro de alta. Antes, KubiFACTU generaba otra anulación con la fecha de expedición de la anulación anterior, que la AEAT no podía asociar a la factura.
+  - El `request_id` de las respuestas de anulación y de alta de KubiBAI es ahora un UUID distinto en cada petición, como en el resto de altas. Antes se repetía en todas las peticiones a la misma ruta desde la misma IP.
+</Update>
+
 <Update label="2026-10-28" description="Recuperación automática de envíos">
   - KubiFACTU reintenta automáticamente los envíos de altas y anulaciones que dejan la cadena esperando, también en KubiBAI. Consulta los detalles en la [FAQ de recuperación automática de envíos](/faq#¿qué-es-la-recuperación-automática-de-envíos).
 </Update>
