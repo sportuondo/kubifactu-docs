@@ -1489,6 +1489,111 @@ paths:
         - owner_api_key: []
 
   /api/sifs/{sifId}:
+    patch:
+      summary: "Cambiar la versión de un SIF"
+      description: |
+        Cambia la versión de un SIF de intermediario o de empresa. El SIF conserva su UUID, su número de instalación y la cadena de registros de cada empresa.
+
+        Cada registro de facturación guarda la versión vigente cuando se generó y la declara siempre en `SistemaInformatico/Version`, también al reenviarlo. Las anulaciones y subsanaciones que se generen después del cambio llevan la versión nueva.
+
+        Solo se puede cambiar la versión. Si el cuerpo incluye cualquier otro campo, la API responde `422` y no cambia nada.
+
+        Consulta [Sistemas informáticos de facturación (SIF)](/basic-concepts#sistemas-informáticos-de-facturación-sif).
+      operationId: "updateSifVersion"
+      parameters:
+        - name: sifId
+          in: path
+          description: |
+            ID del SIF.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSifRequest"
+      responses:
+        '200':
+          description: "Versión cambiada. Devuelve el SIF con la versión nueva."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateSIFResponse'
+        '422':
+          description: |
+            La petición no cambia nada en estos casos:
+
+            - `version` falta, no tiene el formato `X.Y.Z` o supera 50 caracteres.
+            - El cuerpo incluye otro campo. El error aparece bajo la clave de ese campo.
+            - La URL lleva parámetros de consulta, como `?version=2.0.0`, o la petición adjunta ficheros. La versión solo se lee del cuerpo JSON.
+
+            Si `errors` es `null`, el error se debe a un requisito pendiente de la cuenta: `Missing SEPA mandate information…` indica que falta el mandato SEPA del intermediario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+              examples:
+                invalid_version:
+                  summary: "Versión sin el formato X.Y.Z"
+                  value:
+                    data:
+                      error:
+                        message: "The given data was invalid."
+                        errors:
+                          version:
+                            - "The version field format is invalid."
+                        details:
+                          request_id: "9ded9e2c-d59e-4432-a926-652cbcfac365"
+                other_field:
+                  summary: "Cuerpo con un campo distinto de version"
+                  value:
+                    data:
+                      error:
+                        message: "The given data was invalid."
+                        errors:
+                          installation_number:
+                            - "Only the version of a SIF can be changed."
+                        details:
+                          request_id: "9ded9e2c-d59e-4432-a926-652cbcfac365"
+                query_parameter:
+                  summary: "Versión enviada en la URL"
+                  value:
+                    data:
+                      error:
+                        message: "The given data was invalid."
+                        errors:
+                          version:
+                            - "The version field is required."
+                            - "Send only the version, in the JSON body of the request."
+                        details:
+                          request_id: "9ded9e2c-d59e-4432-a926-652cbcfac365"
+        '404':
+          description: "No encontrado. El SIF con el ID indicado no existe, está eliminado o no pertenece al usuario autenticado."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundErrorResponse'
+        '403':
+          description: |
+            No autorizado. Falta la API-KEY de intermediario, no existe o el intermediario tiene desactivado el acceso a la API. En este último caso, la respuesta incluye `code` y `reason`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
+        '429':
+          description: |
+            Se ha superado el límite de peticiones por segundo del intermediario. La cabecera `Retry-After` indica los segundos que debes esperar antes de repetir la petición, y `X-RateLimit-Limit`, el límite de peticiones por segundo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitErrorResponse'
+        '500':
+          description: "Error interno del servidor."
+      security:
+        - owner_api_key: []
     delete:
       summary: "Eliminar SIF"
       description: |
@@ -1674,6 +1779,19 @@ components:
         - sif_id
         - version
         - installation_number
+
+    UpdateSifRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: string
+          maxLength: 50
+          pattern: '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$'
+          description: Versión nueva del SIF en formato `X.Y.Z`. Es el único campo que se puede enviar.
+          example: "2.0.0"
+      required:
+        - version
 
     CreateBatchOfInvoicesRecordsRequest:
       type: object
@@ -2909,16 +3027,26 @@ components:
           example: "Empresa de ejemplo"
         tax_id_number:
           type: string
-          description: NIF/CIF del productor del SIF.
+          nullable: true
+          description: NIF/CIF del productor del SIF. Es `null` si el productor se identifica con `other_tax_id_type_key` y `other_tax_id_number`.
           example: "S6271969E"
         other_country_code:
-          $ref: "#/components/schemas/other_country_code"
+          type: string
+          allOf:
+            - $ref: "#/components/schemas/other_country_code"
+          nullable: true
+          description: Código del país del productor del SIF. Es `null` si el productor se identifica con `tax_id_number`.
         other_tax_id_type_key:
-          $ref: "#/components/schemas/other_tax_id_type_key"
+          type: string
+          allOf:
+            - $ref: "#/components/schemas/other_tax_id_type_key"
+          nullable: true
+          description: Tipo de documento del productor del SIF. Es `null` si el productor se identifica con `tax_id_number`.
         other_tax_id_number:
           type: string
+          nullable: true
           description: >
-            Número de identificación del productor del SIF en su país de residencia. Ejemplo: `L74JF44L2` para una empresa de `DE`.
+            Número de identificación del productor del SIF en su país de residencia. Ejemplo: `L74JF44L2` para una empresa de `DE`. Es `null` si el productor se identifica con `tax_id_number`.
         name:
           type: string
           description: Nombre del SIF.

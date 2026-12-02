@@ -114,6 +114,17 @@ Si integras tu ERP con KubiFACTU, el productor suele ser quien desarrolla ese ER
 | Dónde se crea | Panel, menú **SIFs** | Panel, pestaña **SIFs** de la empresa, o [vía API](/openapi-reference/nuevo-sif-de-empresa) |
 | `TipoUsoPosibleMultiOT` e `IndicadorMultiplesOT` en el XML | `S` | `N` |
 
+### Cambiar la versión de un SIF
+
+Cuando actualices tu software de facturación, cambia la versión del SIF que ya usas en lugar de crear otro. Puedes hacerlo desde el panel, con el icono del lápiz de cada fila del menú **SIFs**, o [vía API](/openapi-reference/cambiar-la-versión-de-un-sif). El SIF conserva su UUID, su número de instalación y la cadena de registros de cada empresa.
+
+Cada registro de facturación guarda la versión vigente cuando se generó:
+
+- Al reenviarlo, declara esa misma versión, aunque el SIF tenga ya otra.
+- Las anulaciones y las subsanaciones son registros nuevos: llevan la versión vigente cuando se generan.
+
+Solo se puede cambiar la versión. El nombre, el identificador, el número de instalación y los datos del productor no se pueden modificar.
+
 ## Encadenamiento (trazabilidad) y SIFs
 
 La trazabilidad garantiza que no haya "huecos" ni "saltos" en la secuencia de generación de los registros de facturación expedidos con un **Sistema Informático de Facturación (SIF)**, y que esa secuencia coincida con la fecha y hora de generación de cada registro.
