@@ -1121,6 +1121,14 @@ paths:
           required: false
           schema:
             type: string
+        - name: enabled
+          in: query
+          description: |
+            Filtrar empresas por estado: `true` (o `1`) devuelve solo las activas y `false` (o `0`), solo las desactivadas. Sin este parámetro, el listado incluye las dos.
+          required: false
+          schema:
+            type: string
+            enum: ["true", "false", "1", "0"]
       responses:
         '200':
           description: "Listado de empresas."
@@ -1128,6 +1136,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListClientCompaniesResponse'
+        '422':
+          description: |
+            `enabled` tiene un valor distinto de `true`, `false`, `1` o `0`, o va vacío (`?enabled=`).
+
+            Si `errors` es `null`, el error se debe a un requisito pendiente de la cuenta: `Missing SEPA mandate information…` indica que falta el mandato SEPA del intermediario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
         '403':
           description: "No autorizado. La API-KEY proporcionada no es válida."
           content:
@@ -1246,6 +1263,124 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
+        '500':
+          description: "Error interno del servidor."
+      security:
+        - owner_api_key: []
+
+  /api/clientcompanies/{companyId}/disable:
+    post:
+      summary: "Desactivar empresa"
+      description: |
+        Desactiva una empresa. Mientras esté desactivada, la API rechaza con `422` y el error `client_is_disabled` estas peticiones hechas con su API-KEY:
+
+        - Altas: inmediatas, diferidas, por lote y de KubiBAI.
+        - Anulaciones: inmediatas, diferidas y de KubiBAI.
+        - Consultas a Veri*Factu (`GET /api/invoices/{invoiceId}/query` y su equivalente de KubiBAI).
+
+        Siguen disponibles el listado, la búsqueda y la ficha de sus facturas, las descargas de XML y QR, los reenvíos (`/resubmit`) y la consulta de documentos de identificación (`/api/id-query`). Los registros ya generados que estén pendientes de envío o en recuperación se siguen enviando a la AEAT.
+
+        Si la empresa ya está desactivada, la petición no cambia nada y devuelve la `disabled_at` original. Puedes repetirla sin riesgo, por ejemplo tras un timeout.
+      operationId: "disableClientCompany"
+      parameters:
+        - name: companyId
+          in: path
+          description: |
+            ID de la empresa.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: "Empresa desactivada. Devuelve la empresa con `enabled` a `false`."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateClientCompanyResponse'
+        '404':
+          description: "No encontrado. La empresa con el ID indicado no existe o no pertenece al intermediario autenticado."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundErrorResponse'
+        '422':
+          description: |
+            Requisito pendiente de la cuenta (`errors` es `null`): `Missing SEPA mandate information…` indica que falta el mandato SEPA del intermediario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '403':
+          description: |
+            No autorizado. Falta la API-KEY de intermediario, no existe o el intermediario tiene desactivado el acceso a la API. En este último caso, la respuesta incluye `code` y `reason`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
+        '429':
+          description: |
+            Se ha superado el límite de peticiones por segundo del intermediario. La cabecera `Retry-After` indica los segundos que debes esperar antes de repetir la petición, y `X-RateLimit-Limit`, el límite de peticiones por segundo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitErrorResponse'
+        '500':
+          description: "Error interno del servidor."
+      security:
+        - owner_api_key: []
+
+  /api/clientcompanies/{companyId}/enable:
+    post:
+      summary: "Reactivar empresa"
+      description: |
+        Reactiva una empresa desactivada. Desde ese momento, la API vuelve a aceptar sus altas, anulaciones y consultas a Veri*Factu.
+
+        Si la empresa ya está activa, la petición no cambia nada. Puedes repetirla sin riesgo, por ejemplo tras un timeout.
+      operationId: "enableClientCompany"
+      parameters:
+        - name: companyId
+          in: path
+          description: |
+            ID de la empresa.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: "Empresa activa. Devuelve la empresa con `enabled` a `true` y `disabled_at` a `null`."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateClientCompanyResponse'
+        '404':
+          description: "No encontrado. La empresa con el ID indicado no existe o no pertenece al intermediario autenticado."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundErrorResponse'
+        '422':
+          description: |
+            Requisito pendiente de la cuenta (`errors` es `null`): `Missing SEPA mandate information…` indica que falta el mandato SEPA del intermediario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '403':
+          description: |
+            No autorizado. Falta la API-KEY de intermediario, no existe o el intermediario tiene desactivado el acceso a la API. En este último caso, la respuesta incluye `code` y `reason`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedApiKeyErrorResponse'
+        '429':
+          description: |
+            Se ha superado el límite de peticiones por segundo del intermediario. La cabecera `Retry-After` indica los segundos que debes esperar antes de repetir la petición, y `X-RateLimit-Limit`, el límite de peticiones por segundo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitErrorResponse'
         '500':
           description: "Error interno del servidor."
       security:
@@ -2967,36 +3102,50 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/CreateClientCompanyResponse'
+            $ref: '#/components/schemas/client_company'
 
     CreateClientCompanyResponse:
       type: object
       properties:
         data:
-          type: object
-          properties:
-            id:
-              type: string
-              format: uuid
-              description: Identificador único de la empresa creada.
-              example: "9dcccd85-496d-4ed8-8f78-edfacac68964"
-            company_name:
-              type: string
-              description: Nombre de la empresa.
-              example: "Empresa de ejemplo"
-            tax_id_number:
-              type: string
-              description: NIF/CIF de la empresa.
-              example: "S6271969E"
-            email:
-              type: string
-              format: email
-              description: Correo electrónico de la empresa.
-              example: "empresa@pruebas.net"
-            api_key:
-              type: string
-              description: API-KEY generada para la empresa.
-              example: "Xxv3en85OJOtI7Q6XFNGuA3FPwDNsnhk1kbtlQ5RgRSAdoo47eSGGYbgfLs8Qf2obGJluvY28a0tIqeM1UjzdbHDSDp1Q0fNX9sz"
+          $ref: '#/components/schemas/client_company'
+
+    client_company:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único de la empresa.
+          example: "9dcccd85-496d-4ed8-8f78-edfacac68964"
+        company_name:
+          type: string
+          description: Nombre de la empresa.
+          example: "Empresa de ejemplo"
+        tax_id_number:
+          type: string
+          description: NIF/CIF de la empresa.
+          example: "S6271969E"
+        email:
+          type: string
+          format: email
+          description: Correo electrónico de la empresa.
+          example: "empresa@pruebas.net"
+        api_key:
+          type: string
+          description: API-KEY generada para la empresa.
+          example: "Xxv3en85OJOtI7Q6XFNGuA3FPwDNsnhk1kbtlQ5RgRSAdoo47eSGGYbgfLs8Qf2obGJluvY28a0tIqeM1UjzdbHDSDp1Q0fNX9sz"
+        enabled:
+          type: boolean
+          description: |
+            `false` si la empresa está desactivada. Consulta [Desactivar empresa](/openapi-reference/desactivar-empresa) para ver qué peticiones se rechazan.
+          example: true
+        disabled_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Fecha y hora UTC (ISO 8601) en que se desactivó la empresa. Es `null` si está activa.
+          example: null
 
     GetSIFsResponse:
       type: object

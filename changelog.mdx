@@ -3,6 +3,12 @@ title: Actualizaciones
 description: 'Registro de actualizaciones de la documentación'
 ---
 
+<Update label="2026-12-07" description="Desactivación de empresas por API">
+  - Ya se puede desactivar y reactivar una empresa con [`POST /api/clientcompanies/{companyId}/disable`](/openapi-reference/desactivar-empresa) y [`POST /api/clientcompanies/{companyId}/enable`](/openapi-reference/reactivar-empresa). Antes solo se podía desde el panel. Repetir la petición no cambia nada: desactivar otra vez una empresa conserva la fecha original.
+  - Las respuestas de empresa incluyen `enabled` y `disabled_at`, y [`GET /api/clientcompanies`](/openapi-reference/obtener-lista-de-empresas) acepta el filtro `enabled` (`true` o `false`).
+  - Una empresa desactivada no puede enviar altas, anulaciones ni consultas a Veri*Factu, pero sí leer y descargar sus facturas y reenviarlas. Sus registros pendientes se siguen enviando a la AEAT.
+</Update>
+
 <Update label="2026-12-05" description="Cambio de versión de un SIF">
   - Ya se puede cambiar la versión de un SIF con [`PATCH /api/sifs/{sifId}`](/openapi-reference/cambiar-la-versión-de-un-sif) o desde el panel, con el icono del lápiz de cada fila del menú **SIFs**. El SIF conserva su UUID, su número de instalación y su cadena de registros. Antes había que crear otro SIF, con otro UUID y otra cadena. Solo se puede cambiar la versión: si la petición incluye otros campos, la API responde HTTP 422.
   - Cada registro de facturación declara la versión del SIF vigente cuando se generó, también al reenviarlo. Las anulaciones y subsanaciones generadas después del cambio llevan la versión nueva. Consulta [Cambiar la versión de un SIF](/basic-concepts#cambiar-la-versión-de-un-sif).
