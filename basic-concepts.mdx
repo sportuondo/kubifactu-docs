@@ -85,45 +85,117 @@ Un envío inmediato que falla y deja la cadena esperando también recibe callbac
 
 ### Firma de los callbacks
 
-Cada callback va firmado con el esquema [Standard Webhooks](https://www.standardwebhooks.com/). Comprueba la firma antes de procesar el cuerpo: así sabes que la petición la envía KubiFACTU y que nadie ha cambiado su contenido.
+Cada petición POST que KubiFACTU envía a `callback_url` incluye una firma generada con el esquema [Standard Webhooks](https://www.standardwebhooks.com/). Comprobarla antes de procesar el contenido permite confirmar que la petición procede de KubiFACTU y que el cuerpo no se ha modificado en tránsito.
 
-La petición lleva estas cabeceras:
+Verificar la firma es opcional. El cuerpo sigue siendo un array JSON (`application/json`) con uno o varios registros de facturación, por lo que las integraciones que no la comprueban continúan funcionando igual. Tu receptor debe responder con un código HTTP `2xx`; cualquier otra respuesta cuenta como entrega fallida.
 
-- `webhook-id`: identificador de la petición (`msg_…`). Cambia en cada petición, así que no sirve para correlacionar registros: para eso usa el `id` de cada elemento.
-- `webhook-timestamp`: momento del envío, en segundos Unix.
-- `webhook-signature`: `v1,` seguido de la firma en Base64.
+| Cabecera | Formato | Descripción |
+|---|---|---|
+| `webhook-id` | `msg_` seguido de un ULID | Identificador de la petición HTTP. Se genera uno nuevo en cada petición. |
+| `webhook-timestamp` | Segundos Unix | Momento en que KubiFACTU envía la petición. |
+| `webhook-signature` | `v1,` seguido de la firma en Base64 | Firma HMAC-SHA256 del mensaje. Hoy KubiFACTU envía una sola firma, pero según Standard Webhooks la cabecera puede incluir varias separadas por espacios; el receptor debe aceptar la petición si coincide cualquiera de ellas. |
 
-La firma es el HMAC-SHA256 de `{webhook-id}.{webhook-timestamp}.{cuerpo}`, donde el cuerpo es el texto recibido, sin volver a serializar el JSON. La clave es el resultado de decodificar en Base64 la parte de tu secreto que va detrás de `whsec_`.
+#### Secreto de firma
 
-El secreto es de tu cuenta de intermediario. Lo ves en el panel, en tu perfil, junto a la API-KEY, y desde allí puedes renovarlo. Al renovarlo, las firmas dejan de verificarse con el secreto anterior: actualiza tu sistema en ese momento.
+El secreto tiene el prefijo `whsec_` seguido de 32 bytes codificados en Base64. Es único por cuenta de intermediario, no por empresa cliente, por lo que un mismo endpoint puede verificar con él los callbacks de todas tus empresas cliente.
 
-Ejemplo en PHP:
+Puedes consultarlo en el panel web, en «Perfil de usuario», en el dato «Secreto de firma de callbacks», junto a la API-KEY. Solo lo ven los usuarios intermediarios.
+
+<Warning>El botón «Renovar secreto de firma» genera un secreto nuevo tras confirmar tu contraseña. El secreto anterior deja de valer de inmediato, así que debes actualizar tu receptor en ese momento.</Warning>
+
+#### Cálculo de la firma
+
+La firma es el HMAC-SHA256 de la cadena `{webhook-id}.{webhook-timestamp}.{cuerpo}`, uniendo los tres valores con un punto. La clave es el resultado de decodificar en Base64 la parte del secreto que va detrás del prefijo `whsec_` (32 bytes). El resultado binario del HMAC se codifica en Base64 y lleva delante el prefijo `v1,`.
+
+Al verificar, comprueba también que las tres cabeceras estén presentes, que `webhook-timestamp` sea numérico y no difiera en más de 300 segundos (pasado o futuro) de la hora de tu servidor, y compara la firma esperada con cada firma de `webhook-signature` en tiempo constante (`hash_equals` en PHP).
+
+<Warning>Calcula la firma sobre el cuerpo crudo recibido en la petición HTTP, byte a byte, sin decodificar y volver a serializar el JSON. Cualquier cambio en espacios, escapes o en el orden de las claves invalida la firma.</Warning>
+
+#### Ejemplo en PHP
 
 ```php
-$secret = 'whsec_…'; // Tu secreto, del perfil del panel
+<?php
 
+declare(strict_types=1);
+
+function verificarCallback(
+    string $secreto,
+    string $id,
+    string $timestamp,
+    string $cabeceraFirma,
+    string $cuerpo,
+    int $ahora,
+): bool {
+    if ($id === '' || $timestamp === '' || $cabeceraFirma === '') {
+        return false;
+    }
+
+    if (! ctype_digit($timestamp) || abs($ahora - (int) $timestamp) > 300) {
+        return false;
+    }
+
+    if (! str_starts_with($secreto, 'whsec_')) {
+        return false;
+    }
+
+    $clave = base64_decode(substr($secreto, strlen('whsec_')), true);
+
+    if ($clave === false || $clave === '') {
+        return false;
+    }
+
+    $mensaje = "{$id}.{$timestamp}.{$cuerpo}";
+    $esperada = 'v1,'.base64_encode(hash_hmac('sha256', $mensaje, $clave, true));
+
+    foreach (explode(' ', $cabeceraFirma) as $firma) {
+        if ($firma !== '' && hash_equals($esperada, $firma)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+$secreto = getenv('KUBIFACTU_CALLBACK_SECRET') ?: '';
+$cuerpo = file_get_contents('php://input');
 $id = $_SERVER['HTTP_WEBHOOK_ID'] ?? '';
 $timestamp = $_SERVER['HTTP_WEBHOOK_TIMESTAMP'] ?? '';
-$signatures = explode(' ', $_SERVER['HTTP_WEBHOOK_SIGNATURE'] ?? '');
-$body = file_get_contents('php://input');
+$cabeceraFirma = $_SERVER['HTTP_WEBHOOK_SIGNATURE'] ?? '';
 
-$key = base64_decode(substr($secret, strlen('whsec_')));
-$expected = 'v1,'.base64_encode(hash_hmac('sha256', "{$id}.{$timestamp}.{$body}", $key, true));
-
-$isValid = abs(time() - (int) $timestamp) <= 300;
-$isValid = $isValid && array_filter($signatures, fn (string $signature): bool => hash_equals($expected, $signature)) !== [];
-
-if (! $isValid) {
-    http_response_code(401);
+if (
+    $cuerpo === false
+    || ! verificarCallback($secreto, $id, $timestamp, $cabeceraFirma, $cuerpo, time())
+) {
+    http_response_code(400);
     exit;
 }
+
+$registros = json_decode($cuerpo, true, 512, JSON_THROW_ON_ERROR);
+
+// Procesa cada registro de $registros de forma idempotente usando su `id`
+// y responde con un código HTTP 2xx.
+http_response_code(200);
 ```
 
-- Rechaza las peticiones cuya marca de tiempo se aleje más de 5 minutos de tu hora, para que nadie pueda reenviar un callback capturado.
-- La cabecera `webhook-signature` puede traer varias firmas separadas por espacios. Hoy KubiFACTU envía una; acepta la petición si coincide cualquiera de ellas.
-- Las [librerías de Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks) hacen esta comprobación en varios lenguajes.
+Para otros lenguajes, puedes usar las [librerías oficiales de Standard Webhooks](https://www.standardwebhooks.com/#resources).
 
-La firma no cambia el cuerpo del callback: una integración que no la comprueba sigue funcionando igual.
+#### Vector de prueba
+
+Puedes comprobar tu función con el vector de prueba oficial de Standard Webhooks:
+
+| Campo | Valor |
+|---|---|
+| Secreto | `whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw` |
+| `webhook-id` | `msg_p5jXN8AQM9LWM0D4loKWxJek` |
+| `webhook-timestamp` | `1614265330` |
+| Cuerpo exacto | `{"test": 2432232314}` |
+| Firma esperada (`webhook-signature`) | `v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=` |
+
+Con `$ahora = 1614265330`, `verificarCallback` debe devolver `true`. Con la hora actual (`time()`), debe devolver `false` por antigüedad de la marca de tiempo. Este secreto es público y solo sirve para pruebas.
+
+#### Idempotencia
+
+`webhook-id` identifica la petición HTTP, no un registro de facturación: cada petición puede agrupar registros distintos y un mismo registro puede llegar en varios callbacks. Para la idempotencia usa el campo `id` de cada elemento del array JSON, no `webhook-id`.
 
 ### Destino de los callbacks
 
