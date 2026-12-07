@@ -4,7 +4,7 @@ description: 'Registro de actualizaciones de la documentación'
 ---
 
 <Update label="2026-12-07" description="Firma de los callbacks">
-  - Los callbacks van firmados con el esquema Standard Webhooks, el mismo que los webhooks de KubiBAI: cabeceras `webhook-id`, `webhook-timestamp` y `webhook-signature`, con un secreto por intermediario que se ve y se renueva en el perfil del panel. Consulta [Firma de los callbacks](/basic-concepts#firma-de-los-callbacks). El cuerpo no cambia, así que las integraciones actuales siguen funcionando sin comprobar la firma.
+  - Los callbacks van firmados con el esquema Standard Webhooks: cabeceras `webhook-id`, `webhook-timestamp` y `webhook-signature`, con un secreto por intermediario que se ve y se renueva en el perfil del panel. Consulta [Firma de los callbacks](/basic-concepts#firma-de-los-callbacks). El cuerpo no cambia, así que las integraciones actuales siguen funcionando sin comprobar la firma.
   - KubiFACTU solo envía callbacks a direcciones IP públicas. Si la `callback_url` resuelve a una dirección privada, local o reservada, el callback se da por fallido sin reintentos. Consulta [Destino de los callbacks](/basic-concepts#destino-de-los-callbacks).
 </Update>
 
