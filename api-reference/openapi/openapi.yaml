@@ -436,6 +436,8 @@ paths:
 
         El campo `callback_url` se configura individualmente en cada elemento de `invoices`. Cuando los registros han sido procesados, KubiFACTU agrupa los resultados de una misma empresa cliente y URL de callback, y realiza una petición `POST` con contenido `application/json`.
 
+        Cada petición va firmada con el secreto de tu cuenta de intermediario (cabeceras `webhook-id`, `webhook-timestamp` y `webhook-signature`). Consulta [Firma de los callbacks](/basic-concepts#firma-de-los-callbacks). La URL debe resolver a una dirección IP pública y responder `2xx` sin redirecciones; consulta [Destino de los callbacks](/basic-concepts#destino-de-los-callbacks).
+
         El cuerpo del callback siempre es un array y puede contener uno o varios registros. Un callback no tiene por qué corresponder exactamente con el lote original, por lo que la integración debe correlacionar cada resultado mediante `id` o `client_invoice_id`, sin depender de su posición en el array. Un mismo registro puede llegar en más de un callback, así que procesa cada resultado de forma idempotente.
 
         El campo `recovery` llega informado en los registros gestionados por la recuperación automática. Los reintentos automáticos generan callbacks adicionales del mismo registro en cada nuevo `retry`, al pasar a `attention` y al finalizar la recuperación (`resolved`). Que `recovery.status` sea `resolved` no significa que la AEAT haya aceptado el registro: el resultado está en `vf_record_registration_status`.
@@ -1964,6 +1966,8 @@ components:
 
             Un mismo registro puede generar varios callbacks. Correlaciona cada elemento por `id` y procésalo de forma idempotente.
 
+            Cada petición va firmada con el secreto de tu cuenta de intermediario (cabeceras `webhook-id`, `webhook-timestamp` y `webhook-signature`). Consulta [Firma de los callbacks](/basic-concepts#firma-de-los-callbacks). La URL debe resolver a una dirección IP pública y responder `2xx` sin redirecciones; consulta [Destino de los callbacks](/basic-concepts#destino-de-los-callbacks).
+
             Los reintentos automáticos también llaman a esta URL, incluidos los de un envío inmediato que falló: cada nuevo `retry`, el paso a `attention` y el final de la recuperación (`resolved`). Por eso `callback_url` también sirve en los envíos inmediatos.
 
             Se hará una petición `POST` a esta URL con un array en formato JSON que contiene los datos de las facturas procesadas. Cada elemento incluye los siguientes campos:
@@ -2726,6 +2730,8 @@ components:
             URL `https` (de hasta 255 caracteres) a la que KubiFACTU llama con el resultado de la AEAT cuando procesa el registro de anulación: su envío en diferido, un [reenvío](/openapi-reference/reenviar-registro-de-facturación) o una [consulta](/openapi-reference/consultar-registro-de-facturación-con-veri*factu).
 
             Un mismo registro puede generar varios callbacks. Correlaciona cada elemento por `id` y procésalo de forma idempotente.
+
+            Cada petición va firmada con el secreto de tu cuenta de intermediario (cabeceras `webhook-id`, `webhook-timestamp` y `webhook-signature`). Consulta [Firma de los callbacks](/basic-concepts#firma-de-los-callbacks). La URL debe resolver a una dirección IP pública y responder `2xx` sin redirecciones; consulta [Destino de los callbacks](/basic-concepts#destino-de-los-callbacks).
 
             Los reintentos automáticos también llaman a esta URL: cada nuevo `retry`, el paso a `attention` y el final de la recuperación (`resolved`).
 

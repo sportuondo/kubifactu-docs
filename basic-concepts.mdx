@@ -83,6 +83,52 @@ Un mismo registro puede generar más de un callback, por ejemplo tras una consul
 
 Un envío inmediato que falla y deja la cadena esperando también recibe callbacks: KubiFACTU lo reintenta por su cuenta y cada reintento llama a `callback_url` si la petición lo incluía. Con los registros diferidos, los reintentos generan callbacks adicionales del mismo registro. Ver [¿Qué es la recuperación automática de envíos?](/faq#¿qué-es-la-recuperación-automática-de-envíos).
 
+### Firma de los callbacks
+
+Cada callback va firmado con el esquema [Standard Webhooks](https://www.standardwebhooks.com/), el mismo que usan los webhooks de KubiBAI. Comprueba la firma antes de procesar el cuerpo: así sabes que la petición la envía KubiFACTU y que nadie ha cambiado su contenido.
+
+La petición lleva estas cabeceras:
+
+- `webhook-id`: identificador de la petición (`msg_…`). Cambia en cada petición, así que no sirve para correlacionar registros: para eso usa el `id` de cada elemento.
+- `webhook-timestamp`: momento del envío, en segundos Unix.
+- `webhook-signature`: `v1,` seguido de la firma en Base64.
+
+La firma es el HMAC-SHA256 de `{webhook-id}.{webhook-timestamp}.{cuerpo}`, donde el cuerpo es el texto recibido, sin volver a serializar el JSON. La clave es el resultado de decodificar en Base64 la parte de tu secreto que va detrás de `whsec_`.
+
+El secreto es de tu cuenta de intermediario. Lo ves en el panel, en tu perfil, junto a la API-KEY, y desde allí puedes renovarlo. Al renovarlo, las firmas dejan de verificarse con el secreto anterior: actualiza tu sistema en ese momento.
+
+Ejemplo en PHP:
+
+```php
+$secret = 'whsec_…'; // Tu secreto, del perfil del panel
+
+$id = $_SERVER['HTTP_WEBHOOK_ID'] ?? '';
+$timestamp = $_SERVER['HTTP_WEBHOOK_TIMESTAMP'] ?? '';
+$signatures = explode(' ', $_SERVER['HTTP_WEBHOOK_SIGNATURE'] ?? '');
+$body = file_get_contents('php://input');
+
+$key = base64_decode(substr($secret, strlen('whsec_')));
+$expected = 'v1,'.base64_encode(hash_hmac('sha256', "{$id}.{$timestamp}.{$body}", $key, true));
+
+$isValid = abs(time() - (int) $timestamp) <= 300;
+$isValid = $isValid && array_filter($signatures, fn (string $signature): bool => hash_equals($expected, $signature)) !== [];
+
+if (! $isValid) {
+    http_response_code(401);
+    exit;
+}
+```
+
+- Rechaza las peticiones cuya marca de tiempo se aleje más de 5 minutos de tu hora, para que nadie pueda reenviar un callback capturado.
+- La cabecera `webhook-signature` puede traer varias firmas separadas por espacios. Hoy KubiFACTU envía una; acepta la petición si coincide cualquiera de ellas.
+- Las [librerías de Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks) hacen esta comprobación en varios lenguajes.
+
+La firma no cambia el cuerpo del callback: una integración que no la comprueba sigue funcionando igual.
+
+### Destino de los callbacks
+
+La `callback_url` debe resolver a una dirección IP pública. KubiFACTU comprueba la dirección a la que se conecta y no envía el callback a direcciones privadas, locales o reservadas: el callback se da por fallido y no se reintenta. Tampoco sigue redirecciones: la URL debe responder directamente con un código `2xx`.
+
 ## Sistemas informáticos de facturación (SIF)
 
 Cada registro de facturación que KubiFACTU envía a la AEAT incluye los datos del **Sistema Informático de Facturación (SIF)** con el que se ha generado: su nombre, su identificador, su versión, su número de instalación y la razón social y el NIF de su productor. En KubiFACTU esos datos se guardan en un SIF, y en cada petición eliges qué SIF usar.

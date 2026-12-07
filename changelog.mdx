@@ -3,6 +3,11 @@ title: Actualizaciones
 description: 'Registro de actualizaciones de la documentación'
 ---
 
+<Update label="2026-12-07" description="Firma de los callbacks">
+  - Los callbacks van firmados con el esquema Standard Webhooks, el mismo que los webhooks de KubiBAI: cabeceras `webhook-id`, `webhook-timestamp` y `webhook-signature`, con un secreto por intermediario que se ve y se renueva en el perfil del panel. Consulta [Firma de los callbacks](/basic-concepts#firma-de-los-callbacks). El cuerpo no cambia, así que las integraciones actuales siguen funcionando sin comprobar la firma.
+  - KubiFACTU solo envía callbacks a direcciones IP públicas. Si la `callback_url` resuelve a una dirección privada, local o reservada, el callback se da por fallido sin reintentos. Consulta [Destino de los callbacks](/basic-concepts#destino-de-los-callbacks).
+</Update>
+
 <Update label="2026-12-07" description="Desactivación de empresas por API">
   - Ya se puede desactivar y reactivar una empresa con [`POST /api/clientcompanies/{companyId}/disable`](/openapi-reference/desactivar-empresa) y [`POST /api/clientcompanies/{companyId}/enable`](/openapi-reference/reactivar-empresa). Antes solo se podía desde el panel. Repetir la petición no cambia nada: desactivar otra vez una empresa conserva la fecha original.
   - Las respuestas de empresa incluyen `enabled` y `disabled_at`, y [`GET /api/clientcompanies`](/openapi-reference/obtener-lista-de-empresas) acepta el filtro `enabled` (`true` o `false`).
