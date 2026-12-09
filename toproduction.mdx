@@ -17,11 +17,15 @@ Se recomienda entregar a tus clientes una **declaración responsable** que confi
 
 ### Si se usa el certificado de KubiFACTU (Qbikode Solutions, S.L.)
 
-Si vas a utilizar **nuestro certificado de colaborador social** para presentar registros de facturación ante la AEAT, cada uno de tus clientes deberá:
+Si vas a utilizar **nuestro certificado de colaborador social** para presentar registros de facturación ante la AEAT, antes de la primera remisión de cada empresa cliente:
 
-1. Firmar [el documento de otorgamiento de representación](https://api.kubifactu.com/files/representacion.pdf) (modelo oficial de la AEAT).
-2. Adjuntar una copia de su documento identificativo (DNI, CIF o equivalente).
-3. Enviarnos ambos documentos a [soporte@kubifactu.com](mailto:soporte@kubifactu.com).
+1. Tu cliente firma [el documento de otorgamiento de representación](https://api.kubifactu.com/files/representacion.pdf) (modelo oficial de la AEAT).
+2. Obtén una copia del documento de identidad de la persona que firma (DNI, NIE o pasaporte). Si el otorgamiento está firmado digitalmente con el certificado de tu cliente, la copia es opcional.
+3. Sube los documentos en la pestaña **Autorización** de la ficha de la empresa en el panel, o mediante [`POST /api/clientcompanies/{companyId}/authorization-documents`](/openapi-reference/subir-documentos-de-autorización).
+
+No hace falta subirlos en el entorno de pruebas.
+
+Revisar la documentación te corresponde a ti: comprueba que sea el modelo oficial sin alterar, que esté firmada, que el NIF sea el de la empresa y que el documento de identidad corresponda a quien firma. KubiFACTU custodia los documentos para aportarlos si la AEAT los requiere, pero no los valida antes de cada envío.
 
 > **Importante:**
 > El modelo oficial **no puede modificarse**, salvo para completar los datos identificativos solicitados.
